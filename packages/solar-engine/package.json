@@ -1,0 +1,30 @@
+{
+  "name": "@solar-flow/solar-engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure TypeScript solar calculation engine",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "prepare": "tsc --build",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=verbose",
+    "build": "tsc --build"
+  },
+  "dependencies": {
+    "decimal.js": "10.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.5",
+    "eslint": "9.21.0",
+    "fast-check": "3.23.2",
+    "typescript": "5.7.3",
+    "typescript-eslint": "8.25.0",
+    "vitest": "3.0.7"
+  },
+  "engines": {
+    "node": "22.14.0"
+  }
+}
