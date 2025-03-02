@@ -1,0 +1,37 @@
+version: "3.8"
+
+services:
+  postgres:
+    image: postgres:17.4
+    container_name: solar-flow-postgres
+    environment:
+      POSTGRES_USER: solarflow
+      POSTGRES_PASSWORD: solarflow
+      POSTGRES_DB: solarflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - solar-flow-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solarflow -d solarflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7.4.2
+    container_name: solar-flow-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - solar-flow-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  solar-flow-postgres-data:
+  solar-flow-redis-data:
