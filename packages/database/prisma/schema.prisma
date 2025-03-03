@@ -1,0 +1,179 @@
+// Prisma schema for SolarFlow
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Distributor {
+  id        String   @id @default(uuid())
+  codeANEEL String   @unique // Código ANEEL único
+  name      String
+  uf        String   // UF (estado)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tariffs   Tariff[]
+  simulations Simulation[]
+
+  @@index([uf])
+  @@index([codeANEEL])
+}
+
+model Tariff {
+  id             String   @id @default(uuid())
+  distributorId  String
+  distributor    Distributor @relation(fields: [distributorId], references: [id], onDelete: Cascade)
+  subgroup       String   // Subgrupo (ex: B1, B2)
+  modality       String   // Modalidade tarifária
+  te             Decimal  @db.Decimal(10, 6) // Tarifa de Energia R$/kWh
+  tusd           Decimal  @db.Decimal(10, 6) // Tarifa de Uso do Sistema R$/kWh
+  fioB           Decimal  @db.Decimal(10, 6) // Fio B componente R$/kWh
+  effectiveFrom  DateTime // Início da vigência
+  effectiveTo    DateTime? // Fim da vigência (null = vigente)
+
+  @@index([distributorId, subgroup, modality, effectiveFrom])
+  @@index([distributorId, effectiveFrom, effectiveTo])
+  @@unique([distributorId, subgroup, modality, effectiveFrom])
+}
+
+model IrradiancePoint {
+  id             String   @id @default(uuid())
+  latitude       Decimal  @db.Decimal(10, 7)
+  longitude      Decimal  @db.Decimal(10, 7)
+  source         String   // Fonte da irradiação (ex: "INPE/LABREN Atlas 2017")
+  version        String   // Versão dos dados
+  distanceKm     Decimal? @db.Decimal(10, 4) // Distância até o ponto solicitado
+  collectedAt    DateTime @default(now()) // Data de coleta
+  jan            Decimal  @db.Decimal(6, 3) // kWh/m²/dia
+  feb            Decimal  @db.Decimal(6, 3)
+  mar            Decimal  @db.Decimal(6, 3)
+  apr            Decimal  @db.Decimal(6, 3)
+  may            Decimal  @db.Decimal(6, 3)
+  jun            Decimal  @db.Decimal(6, 3)
+  jul            Decimal  @db.Decimal(6, 3)
+  aug            Decimal  @db.Decimal(6, 3)
+  sep            Decimal  @db.Decimal(6, 3)
+  oct            Decimal  @db.Decimal(6, 3)
+  nov            Decimal  @db.Decimal(6, 3)
+  dec            Decimal  @db.Decimal(6, 3)
+
+  @@index([latitude, longitude])
+  @@index([source, version])
+}
+
+model Assumption {
+  id        String   @id @default(uuid())
+  version   String   @unique // Versão imutável das premissas
+  active    Boolean  @default(false) // Apenas uma ativa
+  costPerWp Decimal  @db.Decimal(10, 4) // R$/Wp
+  upfrontExtras Decimal @db.Decimal(12, 4) // R$
+  tariffAdjustmentRate Decimal @db.Decimal(6, 4) // Decimal (ex: 0.05)
+  degradationRate Decimal @db.Decimal(6, 4)
+  discountRate Decimal @db.Decimal(6, 4)
+  omCostPercentage Decimal @db.Decimal(6, 4)
+  analysisYears Int @default(25)
+  selfConsumptionRatio Decimal @db.Decimal(5, 4)
+  emissionFactor Decimal @db.Decimal(8, 4) // tCO₂/MWh
+  createdAt DateTime @default(now())
+  simulations Simulation[]
+
+  @@index([active])
+}
+
+model Simulation {
+  id              String   @id @default(uuid())
+  publicId        String   @unique // UUID público opaco
+  assumptionId    String
+  assumption      Assumption @relation(fields: [assumptionId], references: [id])
+  // Entradas sanitizadas
+  cep             String?
+  latitude        Decimal? @db.Decimal(10, 7)
+  longitude       Decimal? @db.Decimal(10, 7)
+  distributorId   String?
+  distributor     Distributor? @relation(fields: [distributorId], references: [id])
+  connectionType  String? // monofasico, bifasico, trifasico
+  monthlyConsumption Json? // Array de 12 valores ou valor médio
+  roofAzimuth     Decimal?
+  roofTilt        Decimal?
+  roofAvailableArea Decimal?
+  moduleWp        Int?
+  // Saídas
+  results         Json? // Geração mensal, potência instalada, etc.
+  calculationVersion String
+  createdAt       DateTime @default(now())
+
+  @@index([publicId])
+  @@index([createdAt])
+}
+
+model Lead {
+  id          String   @id @default(uuid())
+  name        String
+  email       String
+  phone       String
+  consent     Boolean  @default(false)
+  consentAt   DateTime?
+  consentVersion String
+  status      String   @default("new") // new, contacted, proposal_sent, closed
+  retentionUntil DateTime // Prazo de retenção
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  proposals   Proposal[]
+
+  @@index([email])
+  @@index([status])
+  @@index([retentionUntil])
+}
+
+model Proposal {
+  id           String   @id @default(uuid())
+  leadId       String
+  lead         Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  status       String   @default("pending") // pending, sent, downloaded, expired
+  object       String   // Objeto da proposta
+  attempts     Int      @default(0)
+  error        String?  // Erro seguro (sanitizado)
+  idempotencyKey String @unique // Chave idempotente única
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([leadId])
+  @@index([status])
+  @@index([idempotencyKey])
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  passwordHash String // Hash argon2id
+  role      String   @default("sales") // sales, admin
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  refreshTokens RefreshToken[]
+
+  @@index([email])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  family    String   // Família de rotação
+  revoked   Boolean  @default(false)
+  expiresAt DateTime
+  replacedById String? @unique
+  replacedBy  RefreshToken? @relation("RefreshTokenRotation", fields: [replacedById], references: [id])
+  replacingTo RefreshToken? @relation("RefreshTokenRotation")
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([family])
+  @@index([expiresAt])
+}
