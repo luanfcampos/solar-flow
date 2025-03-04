@@ -1,0 +1,30 @@
+/**
+ * Configuration validation schema.
+ * Validates environment variables at application startup.
+ * Throws if required variables are missing or invalid.
+ */
+
+import * as Joi from "joi";
+
+export const validationSchema = Joi.object({
+  PORT: Joi.number().port().default(3333),
+  NODE_ENV: Joi.string()
+    .valid("development", "production", "test")
+    .default("development"),
+  API_URL: Joi.string().uri().default("http://localhost:3333"),
+  DATABASE_URL: Joi.string().uri().required(),
+  REDIS_URL: Joi.string().uri().default("redis://localhost:6379"),
+  JWT_SECRET: Joi.string().min(32).required(),
+  JWT_EXPIRES_IN: Joi.string().default("15m"),
+  REFRESH_TOKEN_SECRET: Joi.string().min(32).required(),
+  ALLOWED_ORIGINS: Joi.string().default("http://localhost:3000"),
+  LOG_LEVEL: Joi.string()
+    .valid("fatal", "error", "warn", "info", "debug", "trace")
+    .default("info"),
+  AWS_REGION: Joi.string().optional(),
+  AWS_S3_BUCKET: Joi.string().optional(),
+  AWS_SES_REGION: Joi.string().optional(),
+  AWS_SES_FROM_EMAIL: Joi.string().email().optional(),
+  TURNSTILE_SECRET_KEY: Joi.string().optional(),
+  SENTRY_DSN: Joi.string().uri().optional(),
+});

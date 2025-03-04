@@ -1,0 +1,104 @@
+/**
+ * Application bootstrap.
+ * Creates the NestJS application with Express adapter,
+ * applies global pipes, filters, and logger,
+ * sets up Swagger OpenAPI documentation,
+ * and starts listening on the configured port.
+ */
+
+import { NestFactory } from "@nestjs/core";
+import { ExpressAdapter } from "@nestjs/platform-express";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { ValidationPipe } from "@nestjs/common";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { ConfigService } from "@nestjs/config";
+import { AppModule } from "./app.module";
+import { PinoLogger } from "./logger/pino-logger";
+import { HttpExceptionFilter } from "./common/exceptions/http-exception.filter";
+import type { ConfigurationType } from "./config/configuration";
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule,
+    new ExpressAdapter(),
+    {
+      logger: false, // Disable default logger; use PinoLogger
+    },
+  );
+
+  const configService = app.get(ConfigService);
+  const config = configService.get<ConfigurationType>("configuration");
+
+  if (!config) {
+    throw new Error("Configuration not loaded");
+  }
+
+  // Global validation pipe
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      disableErrorMessages: config.nodeEnv === "production",
+    }),
+  );
+
+  // Global exception filter
+  app.useGlobalFilters(new HttpExceptionFilter());
+
+  // Use PinoLogger as the application logger
+  const pinoLogger = app.get(PinoLogger);
+  app.useLogger(pinoLogger as unknown as Parameters<typeof app.useLogger>[0]);
+
+  // CORS
+  app.enableCors({
+    origin: config.allowedOrigins,
+    credentials: true,
+  });
+
+  // Global prefix
+  app.setGlobalPrefix("v1");
+
+  // Swagger OpenAPI documentation
+  const swaggerConfig = new DocumentBuilder()
+    .setTitle("SolarFlow API")
+    .setDescription(
+      "Simulador fotovoltaico brasileiro para consumidores residenciais e pequenos comércios do grupo B. Estimativa educacional - não promete economia, retorno garantido ou precisão de fatura.",
+    )
+    .setVersion("1.0.0")
+    .setContact(
+      "SolarFlow",
+      "https://solar-flow.example.com",
+      "contato@solar-flow.example.com",
+    )
+    .addTag("simulations", "Simulações fotovoltaicas")
+    .addTag("tariffs", "Tarifas de energia")
+    .addTag("irradiance", "Dados de irradiação solar")
+    .addTag("leads", "Leads e propostas")
+    .addTag("auth", "Autenticação")
+    .addTag("admin", "Painel da instaladora")
+    .addTag("health", "Health check")
+    .build();
+
+  const document = SwaggerModule.createDocument(app, swaggerConfig);
+  SwaggerModule.setup("docs", app, document, {
+    swaggerOptions: {
+      persistAuthorization: true,
+    },
+  });
+
+  const port = config.port;
+  await app.listen(port);
+
+  pinoLogger.log(`SolarFlow API rodando na porta ${port}`, "Bootstrap");
+  pinoLogger.log(`Ambiente: ${config.nodeEnv}`, "Bootstrap");
+  pinoLogger.log(
+    `Documentação Swagger: http://localhost:${port}/docs`,
+    "Bootstrap",
+  );
+}
+
+bootstrap().catch((err: unknown) => {
+  console.error("Falha ao iniciar a aplicação:", err);
+  process.exit(1);
+});

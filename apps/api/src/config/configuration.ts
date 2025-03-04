@@ -1,0 +1,60 @@
+/**
+ * Application configuration.
+ * Reads from environment variables with sensible defaults for local/demo mode.
+ * All values are validated at startup via the validation schema.
+ */
+
+export interface AppConfig {
+  port: number;
+  nodeEnv: string;
+  apiUrl: string;
+  databaseUrl: string;
+  redisUrl: string;
+  jwtSecret: string;
+  jwtExpiresIn: string;
+  refreshTokenSecret: string;
+  allowedOrigins: string[];
+  logLevel: string;
+  awsRegion?: string;
+  awsS3Bucket?: string;
+  awsSesRegion?: string;
+  awsSesFromEmail?: string;
+  turnstileSecretKey?: string;
+  sentryDsn?: string;
+}
+
+function env(key: string, defaultValue?: string): string | undefined {
+  const value = process.env[key];
+  if (value !== undefined && value !== "") {
+    return value;
+  }
+  return defaultValue;
+}
+
+export const configuration = (): AppConfig => {
+  const rawOrigins = env("ALLOWED_ORIGINS", "http://localhost:3000")?.split(",") ?? [
+    "http://localhost:3000",
+  ];
+
+  return {
+    port: parseInt(env("PORT", "3333") ?? "3333", 10),
+    nodeEnv: env("NODE_ENV", "development") ?? "development",
+    apiUrl: env("API_URL", "http://localhost:3333") ?? "http://localhost:3333",
+    databaseUrl: env("DATABASE_URL") ?? "",
+    redisUrl: env("REDIS_URL", "redis://localhost:6379") ?? "redis://localhost:6379",
+    jwtSecret: env("JWT_SECRET", "change-me-in-production") ?? "change-me-in-production",
+    jwtExpiresIn: env("JWT_EXPIRES_IN", "15m") ?? "15m",
+    refreshTokenSecret:
+      env("REFRESH_TOKEN_SECRET", "change-me-in-production") ?? "change-me-in-production",
+    allowedOrigins: rawOrigins.filter(Boolean),
+    logLevel: env("LOG_LEVEL", "info") ?? "info",
+    awsRegion: env("AWS_REGION"),
+    awsS3Bucket: env("AWS_S3_BUCKET"),
+    awsSesRegion: env("AWS_SES_REGION"),
+    awsSesFromEmail: env("AWS_SES_FROM_EMAIL"),
+    turnstileSecretKey: env("TURNSTILE_SECRET_KEY"),
+    sentryDsn: env("SENTRY_DSN"),
+  };
+};
+
+export type ConfigurationType = AppConfig;
