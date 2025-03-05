@@ -1,4 +1,4 @@
-// Migration: 001_init
+-- Migration: 001_init
 -- CreateEnum-like via PostgreSQL native types where needed
 
 CREATE TABLE "Distributor" (

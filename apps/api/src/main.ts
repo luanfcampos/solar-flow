@@ -16,6 +16,7 @@ import { AppModule } from "./app.module";
 import { PinoLogger } from "./logger/pino-logger";
 import { HttpExceptionFilter } from "./common/exceptions/http-exception.filter";
 import type { ConfigurationType } from "./config/configuration";
+import { PrismaService } from "./prisma/prisma.service";
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(
@@ -32,6 +33,10 @@ async function bootstrap(): Promise<void> {
   if (!config) {
     throw new Error("Configuration not loaded");
   }
+
+  // Prisma service lifecycle and shutdown hooks
+  const prismaService = app.get(PrismaService);
+  prismaService.enableShutdownHooks(app);
 
   // Global validation pipe
   app.useGlobalPipes(
