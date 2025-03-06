@@ -11,11 +11,10 @@ import { ExpressAdapter } from "@nestjs/platform-express";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
-import { ConfigService } from "@nestjs/config";
 import { AppModule } from "./app.module";
 import { PinoLogger } from "./logger/pino-logger";
 import { HttpExceptionFilter } from "./common/exceptions/http-exception.filter";
-import type { ConfigurationType } from "./config/configuration";
+import { configuration } from "./config/configuration";
 import { PrismaService } from "./prisma/prisma.service";
 
 async function bootstrap(): Promise<void> {
@@ -27,12 +26,8 @@ async function bootstrap(): Promise<void> {
     },
   );
 
-  const configService = app.get(ConfigService);
-  const config = configService.get<ConfigurationType>("configuration");
-
-  if (!config) {
-    throw new Error("Configuration not loaded");
-  }
+  // ConfigModule has already loaded and validated the environment
+  const config = configuration();
 
   // Prisma service lifecycle and shutdown hooks
   const prismaService = app.get(PrismaService);

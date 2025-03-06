@@ -47,13 +47,13 @@ import { TariffsModule } from "./tariffs/tariffs.module";
   ],
   providers: [
     {
-      provide: "LOGGER",
+      provide: PinoLogger,
       useFactory: (configService: ConfigService) => {
         return new PinoLogger("App", configService);
       },
       inject: [ConfigService],
     },
-    PinoLogger,
+    { provide: "LOGGER", useExisting: PinoLogger },
   ],
 })
 export class AppModule {}
