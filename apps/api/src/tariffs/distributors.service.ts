@@ -5,7 +5,6 @@
  */
 
 import { Injectable, NotFoundException } from "@nestjs/common";
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- PrismaService is injected at runtime by NestJS DI
 import { PrismaService } from "../prisma/prisma.service";
 import type { DistributorDto } from "./dto/distributor.dto";
 

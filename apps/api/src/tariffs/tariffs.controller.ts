@@ -6,10 +6,8 @@
 
 import { Controller, Get, Query } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiQuery, ApiResponse } from "@nestjs/swagger";
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- TariffsService is injected at runtime by NestJS DI
 import { TariffsService } from "./tariffs.service";
-import type { TariffCurrentQueryDto } from "./dto/tariff.dto";
-import { TariffComponentsDto } from "./dto/tariff.dto";
+import { TariffCurrentQueryDto, TariffComponentsDto } from "./dto/tariff.dto";
 
 @Controller("tariffs")
 @ApiTags("tariffs")

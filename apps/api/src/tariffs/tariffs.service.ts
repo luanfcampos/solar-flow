@@ -10,7 +10,6 @@ import {
   NotFoundException,
   ConflictException,
 } from "@nestjs/common";
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- PrismaService is injected at runtime by NestJS DI
 import { PrismaService } from "../prisma/prisma.service";
 import type { Tariff } from "@prisma/client";
 import type { TariffCurrentQueryDto } from "./dto/tariff.dto";
@@ -27,7 +26,7 @@ export class OverlappingTariffError extends Error {
 }
 
 /** Error thrown when no tariff covers the requested date for the given criteria. */
-export class TariffGapError extends Error {
+export class TariffGapError extends NotFoundException {
   constructor(public readonly distributorId: string, public readonly subgroup: string, public readonly modality: string, public readonly date: string) {
     super(
       `No tariff in force for distributor ${distributorId}, subgroup ${subgroup}, modality ${modality} on ${date}`,
@@ -127,9 +126,9 @@ export class TariffsService {
 
   private toDto(tariff: Tariff): TariffComponentsDto {
     return {
-      te: tariff.te.toString(),
-      tusd: tariff.tusd.toString(),
-      fioB: tariff.fioB.toString(),
+      te: tariff.te.toFixed(6),
+      tusd: tariff.tusd.toFixed(6),
+      fioB: tariff.fioB.toFixed(6),
       subgroup: tariff.subgroup,
       modality: tariff.modality,
       effectiveFrom: tariff.effectiveFrom.toISOString(),

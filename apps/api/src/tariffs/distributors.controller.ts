@@ -5,10 +5,8 @@
 
 import { Controller, Get, Query } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiQuery, ApiResponse } from "@nestjs/swagger";
-// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- DistributorsService is injected at runtime by NestJS DI
 import { DistributorsService } from "./distributors.service";
-import type { DistributorQueryDto } from "./dto/distributor.dto";
-import { DistributorDto } from "./dto/distributor.dto";
+import { DistributorQueryDto, DistributorDto } from "./dto/distributor.dto";
 
 @Controller("distributors")
 @ApiTags("tariffs")
