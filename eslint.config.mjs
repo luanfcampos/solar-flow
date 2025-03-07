@@ -21,6 +21,12 @@ export default tseslint.config(
     },
   },
   {
+    // NestJS reads constructor and parameter types at runtime: `import type` would
+    // erase them and break dependency injection and DTO validation
+    files: ["**/apps/api/**/*.ts"],
+    rules: { "@typescript-eslint/consistent-type-imports": "off" },
+  },
+  {
     ignores: ["dist/", "build/", "node_modules/", "*.config.*", "coverage/"],
   }
 );

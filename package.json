@@ -24,5 +24,11 @@
   },
   "engines": {
     "node": "22.14.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@rollup/pluginutils": "5.1.4",
+      "@swc/types": "0.1.19"
+    }
   }
 }
