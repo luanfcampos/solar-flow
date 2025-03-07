@@ -44,6 +44,26 @@ jobs:
   test:
     name: Test
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.4
+        env:
+          POSTGRES_USER: solarflow
+          POSTGRES_PASSWORD: solarflow
+          POSTGRES_DB: solarflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U solarflow -d solarflow"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Test-only values for the ephemeral CI database
+      NODE_ENV: test
+      DATABASE_URL: postgresql://solarflow:solarflow@localhost:5432/solarflow
+      JWT_SECRET: ci-test-only-jwt-secret-0000000000
+      REFRESH_TOKEN_SECRET: ci-test-only-refresh-secret-000000
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -61,6 +81,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Apply migrations
+        run: pnpm --filter @solar-flow/database exec prisma migrate deploy
 
       - name: Run tests
         run: pnpm test:ci
