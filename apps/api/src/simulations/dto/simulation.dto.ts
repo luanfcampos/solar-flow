@@ -1,0 +1,153 @@
+/**
+ * DTOs for simulation requests and responses.
+ * Public simulation exposes only safe fields: no precise address, contact,
+ * private coordinates, proposal or administrative data.
+ */
+
+import { Type } from "class-transformer";
+import {
+  IsArray,
+  IsDecimal,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from "class-validator";
+
+/** Connection type for group B consumers (REN 1000 Art. 291). */
+export type ConnectionType = "monofasico" | "bifasico" | "trifasico";
+
+/** Roof geometry input for a simulation. */
+export class RoofGeometryDto {
+  /** Azimuth orientation in degrees (0 = North, 90 = East, 180 = South, 270 = West) */
+  @IsNumber()
+  @Min(0)
+  azimuth!: number;
+
+  /** Tilt angle in degrees from horizontal (0 = flat, 90 = vertical) */
+  @IsNumber()
+  @Min(0)
+  @Max(90)
+  tilt!: number;
+
+  /** Available roof area in square meters (optional) */
+  @IsOptional()
+  @IsPositive()
+  availableArea?: number;
+}
+
+/** Module specification input for a simulation. */
+export class ModuleSpecDto {
+  /** Peak power in watts-peak (Wp) */
+  @IsInt()
+  @Positive()
+  wp!: number;
+
+  /** Module area in square meters */
+  @IsPositive()
+  area!: number;
+}
+
+/** Input parameters for creating a simulation. */
+export class CreateSimulationDto {
+  /** Postal code (CEP) for address lookup (optional) */
+  @IsOptional()
+  @IsString()
+  cep?: string;
+
+  /** Latitude of the site (optional, required if longitude is provided) */
+  @IsOptional()
+  @IsDecimal()
+  latitude?: number;
+
+  /** Longitude of the site (optional, required if latitude is provided) */
+  @IsOptional()
+  @IsDecimal()
+  longitude?: number;
+
+  /** Distributor UUID (optional, resolved from CEP if not provided) */
+  @IsOptional()
+  @IsString()
+  distributorId?: string;
+
+  /** Connection type: monofasico, bifasico or trifasico */
+  @IsIn(["monofasico", "bifasico", "trifasico"])
+  connectionType!: ConnectionType;
+
+  /** Average monthly consumption in kWh, or array of 12 monthly values */
+  @IsOptional()
+  @IsNumber({ maxDecimals: 4 })
+  @Positive()
+  monthlyConsumption?: number;
+
+  /** Twelve monthly consumption values in kWh (alternative to single value) */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => Number)
+  monthlyConsumptionValues?: ReadonlyArray<number>;
+
+  /** Roof geometry */
+  @ValidateNested()
+  @Type(() => RoofGeometryDto)
+  roof!: RoofGeometryDto;
+
+  /** Module specification (optional, defaults to 500 Wp module) */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ModuleSpecDto)
+  module?: ModuleSpecDto;
+}
+
+/** Public simulation result representation. */
+export class SimulationDto {
+  /** Public opaque UUID */
+  publicId: string;
+  /** Calculation version (immutable assumptions snapshot) */
+  calculationVersion: string;
+  /** Target power in kWp (before module rounding) */
+  targetKwp: string;
+  /** Installed power in kWp (after module rounding) */
+  installedKwp: string;
+  /** Number of modules */
+  modules: number;
+  /** Required area in m² */
+  requiredArea: string;
+  /** Available area in m² (if provided) */
+  availableArea?: string;
+  /** Whether the system fits in the available area */
+  fits: boolean;
+  /** Area shortfall in m² (if not fits) */
+  areaShortfall?: string;
+  /** Annual specific yield (kWh/kWp/year) */
+  annualSpecificYield: string;
+  /** Monthly generation estimates (kWh) */
+  monthlyGeneration: ReadonlyArray<string>;
+  /** Annual generation (kWh) */
+  annualGeneration: string;
+  /** Annual target consumption used for sizing (kWh/year) */
+  annualTargetConsumption: string;
+  /** Total upfront investment (R$) */
+  totalInvestment: string;
+  /** Simple payback year, or null if not reached */
+  simplePaybackYear: number | null;
+  /** Net Present Value (R$) */
+  npv: string;
+  /** Internal Rate of Return (decimal, e.g. 0.1307), or null */
+  irr: number | null;
+  /** First-year savings (R$) */
+  firstYearSavings: string;
+  /** Annual avoided emissions (tCO₂) */
+  annualAvoidedEmissions: string;
+  /** Source of irradiance data */
+  irradianceSource: string;
+  /** Version of irradiance data */
+  irradianceVersion: string;
+  /** Distance to irradiance point (km) */
+  irradianceDistanceKm: number;
+}
