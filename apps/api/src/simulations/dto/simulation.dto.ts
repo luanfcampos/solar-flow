@@ -45,7 +45,7 @@ export class RoofGeometryDto {
 export class ModuleSpecDto {
   /** Peak power in watts-peak (Wp) */
   @IsInt()
-  @Positive()
+  @IsPositive()
   wp!: number;
 
   /** Module area in square meters */
@@ -81,8 +81,7 @@ export class CreateSimulationDto {
 
   /** Average monthly consumption in kWh, or array of 12 monthly values */
   @IsOptional()
-  @IsNumber({ maxDecimals: 4 })
-  @Positive()
+  @IsNumber()
   monthlyConsumption?: number;
 
   /** Twelve monthly consumption values in kWh (alternative to single value) */
@@ -107,47 +106,47 @@ export class CreateSimulationDto {
 /** Public simulation result representation. */
 export class SimulationDto {
   /** Public opaque UUID */
-  publicId: string;
+  publicId!: string;
   /** Calculation version (immutable assumptions snapshot) */
-  calculationVersion: string;
+  calculationVersion!: string;
   /** Target power in kWp (before module rounding) */
-  targetKwp: string;
+  targetKwp!: string;
   /** Installed power in kWp (after module rounding) */
-  installedKwp: string;
+  installedKwp!: string;
   /** Number of modules */
-  modules: number;
+  modules!: number;
   /** Required area in m² */
-  requiredArea: string;
+  requiredArea!: string;
   /** Available area in m² (if provided) */
   availableArea?: string;
   /** Whether the system fits in the available area */
-  fits: boolean;
+  fits!: boolean;
   /** Area shortfall in m² (if not fits) */
   areaShortfall?: string;
   /** Annual specific yield (kWh/kWp/year) */
-  annualSpecificYield: string;
+  annualSpecificYield!: string;
   /** Monthly generation estimates (kWh) */
-  monthlyGeneration: ReadonlyArray<string>;
+  monthlyGeneration!: ReadonlyArray<string>;
   /** Annual generation (kWh) */
-  annualGeneration: string;
+  annualGeneration!: string;
   /** Annual target consumption used for sizing (kWh/year) */
-  annualTargetConsumption: string;
+  annualTargetConsumption!: string;
   /** Total upfront investment (R$) */
-  totalInvestment: string;
+  totalInvestment!: string;
   /** Simple payback year, or null if not reached */
-  simplePaybackYear: number | null;
+  simplePaybackYear: number | null = null;
   /** Net Present Value (R$) */
-  npv: string;
+  npv!: string;
   /** Internal Rate of Return (decimal, e.g. 0.1307), or null */
-  irr: number | null;
+  irr: number | null = null;
   /** First-year savings (R$) */
-  firstYearSavings: string;
+  firstYearSavings!: string;
   /** Annual avoided emissions (tCO₂) */
-  annualAvoidedEmissions: string;
+  annualAvoidedEmissions!: string;
   /** Source of irradiance data */
-  irradianceSource: string;
+  irradianceSource!: string;
   /** Version of irradiance data */
-  irradianceVersion: string;
+  irradianceVersion!: string;
   /** Distance to irradiance point (km) */
-  irradianceDistanceKm: number;
+  irradianceDistanceKm!: number;
 }
