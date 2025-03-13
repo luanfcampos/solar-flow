@@ -11,6 +11,7 @@ import { validationSchema } from "./config/validation";
 import { PinoLogger } from "./logger/pino-logger";
 import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { SimulationsModule } from "./simulations/simulations.module";
 import { TariffsModule } from "./tariffs/tariffs.module";
 
 @Module({
@@ -43,6 +44,7 @@ import { TariffsModule } from "./tariffs/tariffs.module";
     }),
     HealthModule,
     PrismaModule,
+    SimulationsModule,
     TariffsModule,
   ],
   providers: [
