@@ -7,7 +7,6 @@
 import { Type } from "class-transformer";
 import {
   IsArray,
-  IsDecimal,
   IsIn,
   IsInt,
   IsNumber,
@@ -62,12 +61,12 @@ export class CreateSimulationDto {
 
   /** Latitude of the site (optional, required if longitude is provided) */
   @IsOptional()
-  @IsDecimal()
+  @IsNumber()
   latitude?: number;
 
   /** Longitude of the site (optional, required if latitude is provided) */
   @IsOptional()
-  @IsDecimal()
+  @IsNumber()
   longitude?: number;
 
   /** Distributor UUID (optional, resolved from CEP if not provided) */
@@ -82,6 +81,7 @@ export class CreateSimulationDto {
   /** Average monthly consumption in kWh, or array of 12 monthly values */
   @IsOptional()
   @IsNumber()
+  @Min(0)
   monthlyConsumption?: number;
 
   /** Twelve monthly consumption values in kWh (alternative to single value) */
