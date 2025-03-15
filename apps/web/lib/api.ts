@@ -1,0 +1,34 @@
+/**
+ * API client for SolarFlow backend.
+ * Reads the base URL from NEXT_PUBLIC_API_URL and defaults to the local API.
+ * All responses are parsed as JSON; non-OK statuses throw.
+ */
+
+const API_URL = (process.env["NEXT_PUBLIC_API_URL"] as string | undefined) ?? "http://localhost:3333";
+
+/** Distributor exposed by the public API. */
+export interface DistributorDto {
+  id: string;
+  codeANEEL: string;
+  name: string;
+  uf: string;
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_URL}/v1${path}`, {
+    headers: { "Content-Type": "application/json", ...options.headers },
+    ...options,
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`API error ${res.status}: ${text}`);
+  }
+  return (await res.json()) as T;
+}
+
+/** Lista distribuidoras, opcionalmente filtradas por UF. */
+export async function listDistributors(uf?: string): Promise<DistributorDto[]> {
+  const qs = uf ? `?uf=${encodeURIComponent(uf)}` : "";
+  return request<DistributorDto[]>(`/distributors${qs}`);
+}
