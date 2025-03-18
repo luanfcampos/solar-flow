@@ -85,3 +85,8 @@ export async function createSimulation(
     body: JSON.stringify(input),
   });
 }
+
+/** Reabre o resultado público congelado de uma simulação anterior. */
+export async function getSimulation(publicId: string): Promise<SimulationDto> {
+  return request<SimulationDto>(`/simulations/${encodeURIComponent(publicId)}`);
+}

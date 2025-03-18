@@ -1,0 +1,262 @@
+/**
+ * Página de resultados da simulação.
+ * Reabre o resultado público congelado por UUID opaco e exibe geração,
+ * potência, economia e investimento, com gráfico mensal, tabela e fontes.
+ * Não expõe endereço preciso, contato, coordenadas privadas nem dados
+ * administrativos.
+ */
+
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { getSimulation, type SimulationDto } from "../../../lib/api";
+import { MonthlyChart } from "../../../components/monthly-chart";
+
+interface ResultPageProps {
+  params: { publicId: string };
+}
+
+export default function ResultPage({ params }: ResultPageProps) {
+  const [result, setResult] = useState<SimulationDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchResult = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getSimulation(params.publicId);
+      setResult(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Falha ao carregar a simulação.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [params.publicId]);
+
+  useEffect(() => {
+    void fetchResult();
+  }, [fetchResult]);
+
+  if (loading) {
+    return (
+      <main className="max-w-4xl mx-auto p-4">
+        <p className="text-slate-600">Carregando simulação...</p>
+      </main>
+    );
+  }
+
+  if (error) {
+    return (
+      <main className="max-w-4xl mx-auto p-4">
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      </main>
+    );
+  }
+
+  if (!result) {
+    return (
+      <main className="max-w-4xl mx-auto p-4">
+        <p className="text-sm text-slate-600">Simulação não encontrada.</p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="max-w-4xl mx-auto p-4 space-y-6">
+      <h1 className="text-2xl font-bold">Resultado da simulação</h1>
+
+      {/* Destaques principais */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <p className="text-xs text-slate-500">Geração anual</p>
+          <p className="text-lg font-mono font-bold">
+            {result.annualGeneration} kWh
+          </p>
+        </div>
+        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <p className="text-xs text-slate-500">Potência instalada</p>
+          <p className="text-lg font-mono font-bold">
+            {result.installedKwp} kWp
+          </p>
+        </div>
+        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <p className="text-xs text-slate-500">Economia ano 1</p>
+          <p className="text-lg font-mono font-bold">
+            R$ {result.firstYearSavings}
+          </p>
+        </div>
+        <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+          <p className="text-xs text-slate-500">Investimento</p>
+          <p className="text-lg font-mono font-bold">
+            R$ {result.totalInvestment}
+          </p>
+        </div>
+      </div>
+
+      {/* Gráfico mensal */}
+      <MonthlyChart monthlyGeneration={result.monthlyGeneration} />
+
+      {/* Tabela de resultados */}
+      <section className="mt-4">
+        <h2 className="text-sm font-bold mb-2">Resumo do dimensionamento</h2>
+        <table className="w-full text-left border-collapse border border-slate-200">
+          <thead>
+            <tr className="bg-slate-50">
+              <th className="border border-slate-200 px-3 py-2 text-xs">
+                Item
+              </th>
+              <th className="border border-slate-200 px-3 py-2 text-xs">
+                Valor
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Módulos
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.modules}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Potência alvo
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.targetKwp} kWp
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Área necessária
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.requiredArea} m²
+              </td>
+            </tr>
+            {result.availableArea && (
+              <tr>
+                <td className="border border-slate-200 px-3 py-2 text-sm">
+                  Área disponível
+                </td>
+                <td className="border border-slate-200 px-3 py-2 text-sm">
+                  {result.availableArea} m²
+                </td>
+              </tr>
+            )}
+            {result.areaShortfall && (
+              <tr className="bg-red-50">
+                <td className="border border-red-200 px-3 py-2 text-sm text-red-700">
+                  Falta de área
+                </td>
+                <td className="border border-red-200 px-3 py-2 text-sm text-red-700">
+                  {result.areaShortfall} m²
+                </td>
+              </tr>
+            )}
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Rendimento específico anual
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.annualSpecificYield} kWh/kWp/ano
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Consumo anual alvo
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.annualTargetConsumption} kWh/ano
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Cabe na área disponível
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.fits ? "Sim" : "Não"}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Payback simples
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.simplePaybackYear !== null
+                  ? `${result.simplePaybackYear} anos`
+                  : "Não atingido em 25 anos"}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                VPL
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                R$ {result.npv}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                TIR
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.irr !== null ? `${(result.irr * 100).toFixed(2)}%` : "—"}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Emissões evitadas (ano 1)
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.annualAvoidedEmissions} tCO₂
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      {/* Fontes */}
+      <section className="mt-4">
+        <h2 className="text-sm font-bold mb-2">Fontes e limitações</h2>
+        <ul className="list-disc list-inside text-sm text-slate-600 space-y-1">
+          <li>
+            Irradiação: {result.irradianceSource} (v{result.irradianceVersion})
+          </li>
+          {result.irradianceDistanceKm > 0 && (
+            <li>
+              Ponto mais próximo a {result.irradianceDistanceKm.toFixed(1)} km
+            </li>
+          )}
+          <li>
+            Estimativa educacional: não promete economia, retorno garantido ou
+            precisão de fatura.
+          </li>
+          <li>
+            Versão de cálculo: {result.calculationVersion}.
+          </li>
+        </ul>
+      </section>
+
+      {/* Premissas editáveis */}
+      <section className="mt-4 border rounded-lg p-4 bg-blue-50">
+        <h2 className="text-sm font-bold mb-2">Editar premissas</h2>
+        <p className="text-sm text-blue-800 mb-3">
+          Altere as premissas financeiras e recalcule com uma nova versão.
+        </p>
+        <button
+          onClick={() => {}}
+          className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          Abrir editor de premissas
+        </button>
+      </section>
+    </main>
+  );
+}
