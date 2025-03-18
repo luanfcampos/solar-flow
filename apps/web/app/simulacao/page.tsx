@@ -1,107 +1,259 @@
 /**
- * Página do simulador - passo de localização.
- * Combina busca de CEP, mapa sob demanda e seleção de distribuidora.
- * Não guarda contato: apenas localização, distribuidora e geometria inicial.
+ * Página do simulador - fluxo progressivo por passos.
+ * Passo 1: localização (CEP, mapa, distribuidora).
+ * Passo 2: consumo médio ou 12 mensais, tipo de ligação, geometria do telhado.
+ * Persiste o rascunho localmente (localStorage) e restaura após recarregar.
+ * Não guarda contato no rascunho.
  */
 
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ViaCepAddress } from "../../lib/viacep";
 import { CepLookup } from "../../components/cep-lookup";
 import { Map } from "../../components/map";
 import { DistributorSelect } from "../../components/distributor-select";
+import { ConsumptionRoofForm } from "../../components/consumption-roof-form";
+import {
+  loadDraft,
+  saveDraft,
+  draftToLocation,
+  draftToConsumptionRoofInput,
+  type SimulationDraft,
+} from "../../lib/draft";
+import type { ConsumptionRoofInput } from "../../components/consumption-roof-form";
 
 /** Centro de Viçosa, MG, usado como aproximação quando não há coordenadas. */
 const VICOSA_LAT = -20.7587;
 const VICOSA_LON = -42.8666;
 
+type Step = "location" | "consumption";
+
+interface FormState {
+  cep: string;
+  uf: string;
+  latitude: number;
+  longitude: number;
+  distributor: { id: string; codeANEEL: string; name: string; uf: string } | null;
+  consumptionRoof?: ConsumptionRoofInput;
+}
+
 export default function SimulacaoPage() {
-  const [uf, setUf] = useState<string>("");
-  const [distributor, setDistributor] = useState<{ id: string; name: string; uf: string; codeANEEL: string } | null>(
-    null,
-  );
-  const [latitude, setLatitude] = useState(VICOSA_LAT);
-  const [longitude, setLongitude] = useState(VICOSA_LON);
+  const [step, setStep] = useState<Step>("location");
+  const [form, setForm] = useState<FormState>({
+    cep: "",
+    uf: "",
+    latitude: VICOSA_LAT,
+    longitude: VICOSA_LON,
+    distributor: null,
+  });
+
+  const handleLatitudeChange = useCallback((value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      latitude: parseFloat(value) || VICOSA_LAT,
+    }));
+  }, []);
+
+  const handleLongitudeChange = useCallback((value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      longitude: parseFloat(value) || VICOSA_LON,
+    }));
+  }, []);
+
+  /** Restaura o rascunho ao montar a página. */
+  useEffect(() => {
+    const saved = loadDraft();
+    if (!saved) {
+      return;
+    }
+    const { cep, uf, latitude, longitude, distributor } = draftToLocation(saved);
+    setForm((prev) => ({
+      ...prev,
+      cep,
+      uf,
+      latitude,
+      longitude,
+      distributor,
+    }));
+    const consumptionRoof = draftToConsumptionRoofInput(saved);
+    if (consumptionRoof && consumptionRoof.connectionType) {
+      setForm((prev) => ({
+        ...prev,
+        consumptionRoof: consumptionRoof as ConsumptionRoofInput,
+      }));
+    }
+    setStep("consumption");
+  }, []);
+
+  /** Salva o rascunho sempre que o formulário mudar. */
+  useEffect(() => {
+    const draft: Omit<SimulationDraft, "updatedAt"> = {
+      cep: form.cep || undefined,
+      uf: form.uf || undefined,
+      latitude: form.latitude,
+      longitude: form.longitude,
+      distributor: form.distributor,
+      consumptionRoof: form.consumptionRoof,
+    };
+    saveDraft(draft);
+  }, [form]);
 
   const handleAddressFound = useCallback((address: ViaCepAddress) => {
-    setUf(address.uf);
+    setForm((prev) => ({ ...prev, uf: address.uf, cep: address.cep }));
   }, []);
 
   const handleDistributorChange = useCallback(
-    (d: { id: string; name: string; uf: string; codeANEEL: string } | null) => {
-      setDistributor(d);
+    (d: { id: string; codeANEEL: string; name: string; uf: string } | null) => {
+      setForm((prev) => ({ ...prev, distributor: d }));
     },
     [],
   );
+
+  const handleConsumptionRoofChange = useCallback((input: ConsumptionRoofInput) => {
+    setForm((prev) => ({ ...prev, consumptionRoof: input }));
+  }, []);
+
+  const goToLocation = useCallback(() => {
+    setStep("location");
+  }, []);
+
+  const goToConsumption = useCallback(() => {
+    if (!form.uf || !form.distributor) {
+      return;
+    }
+    setStep("consumption");
+  }, [form.uf, form.distributor]);
 
   return (
     <main className="max-w-4xl mx-auto p-4 space-y-6">
       <h1 className="text-2xl font-bold">Simular energia solar</h1>
       <p className="text-slate-600">
-        Informe a localização e a distribuidora para dimensionar o sistema.
+        Informe a localização, distribuidora, consumo e telhado para
+        dimensionar o sistema.
       </p>
 
-      <section className="border rounded-lg p-4 bg-slate-50">
-        <h2 className="text-sm font-bold mb-3">1. Localização</h2>
-        <CepLookup onAddressFound={handleAddressFound} />
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
-          <div>
-            <label htmlFor="latitude" className="text-xs font-medium block mb-1">
-              Latitude
-            </label>
-            <input
-              id="latitude"
-              type="number"
-              step="any"
-              value={latitude.toFixed(4)}
-              onChange={(e) => setLatitude(parseFloat(e.target.value) || VICOSA_LAT)}
-              className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-          <div>
-            <label htmlFor="longitude" className="text-xs font-medium block mb-1">
-              Longitude
-            </label>
-            <input
-              id="longitude"
-              type="number"
-              step="any"
-              value={longitude.toFixed(4)}
-              onChange={(e) => setLongitude(parseFloat(e.target.value) || VICOSA_LON)}
-              className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-        <Map latitude={latitude} longitude={longitude} label="Local selecionado" />
-      </section>
-
-      <section className="border rounded-lg p-4 bg-slate-50">
-        <h2 className="text-sm font-bold mb-3">2. Distribuidora</h2>
-        <p className="text-sm text-slate-600 mb-2">
-          UF identificada:{uf ? ` <strong>{uf}</strong>` : " aguardando CEP..."}
-        </p>
-        <DistributorSelect uf={uf || undefined} onChange={handleDistributorChange} />
-        {distributor && (
-          <p className="mt-2 text-sm text-green-700">
-            Selecionada: {distributor.codeANEEL} - {distributor.name}
-          </p>
-        )}
-      </section>
-
-      <section className="border rounded-lg p-4 bg-blue-50">
-        <h2 className="text-sm font-bold mb-3">3. Próximo passo</h2>
-        <p className="text-sm text-blue-800 mb-3">
-          Informe o consumo médio e a geometria do telhado para ver o
-          dimensionamento (próxima etapa).
-        </p>
+      {/* Navegação de passos */}
+      <nav className="flex gap-2 text-sm" aria-label="Passos do simulador">
         <button
-          disabled={!uf || !distributor}
-          className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+          onClick={goToLocation}
+          aria-pressed={step === "location"}
+          className={`px-3 py-1.5 rounded-md text-sm transition ${
+            step === "location"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+          }`}
         >
-          Continuar para consumo e telhado
+          1. Localização
         </button>
-      </section>
+        <button
+          onClick={goToConsumption}
+          disabled={!form.uf || !form.distributor}
+          aria-pressed={step === "consumption"}
+          className={`px-3 py-1.5 rounded-md text-sm transition disabled:opacity-50 ${
+            step === "consumption"
+              ? "bg-blue-600 text-white"
+              : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+          }`}
+        >
+          2. Consumo e telhado
+        </button>
+      </nav>
+
+      {step === "location" && (
+        <section className="border rounded-lg p-4 bg-slate-50">
+          <h2 className="text-sm font-bold mb-3">1. Localização</h2>
+          <CepLookup onAddressFound={handleAddressFound} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+            <div>
+              <label htmlFor="latitude" className="text-xs font-medium block mb-1">
+                Latitude
+              </label>
+              <input
+                id="latitude"
+                type="number"
+                step="any"
+                value={form.latitude.toFixed(4)}
+                onChange={(e) => handleLatitudeChange(e.target.value)}
+                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="longitude" className="text-xs font-medium block mb-1">
+                Longitude
+              </label>
+              <input
+                id="longitude"
+                type="number"
+                step="any"
+                value={form.longitude.toFixed(4)}
+                onChange={(e) => handleLongitudeChange(e.target.value)}
+                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+          <Map latitude={form.latitude} longitude={form.longitude} label="Local selecionado" />
+        </section>
+      )}
+
+      {step === "location" && form.distributor && (
+        <section className="border rounded-lg p-4 bg-slate-50">
+          <h2 className="text-sm font-bold mb-3">2. Distribuidora</h2>
+          <p className="text-sm text-slate-600 mb-2">
+            UF identificada:{form.uf ? ` <strong>{form.uf}</strong>` : " aguardando CEP..."}
+          </p>
+          <DistributorSelect
+            uf={form.uf || undefined}
+            value={form.distributor?.id ?? null}
+            onChange={handleDistributorChange}
+          />
+          {form.distributor && (
+            <p className="mt-2 text-sm text-green-700">
+              Selecionada: {form.distributor.codeANEEL} - {form.distributor.name}
+            </p>
+          )}
+        </section>
+      )}
+
+      {step === "location" && (
+        <div className="flex justify-end">
+          <button
+            onClick={goToConsumption}
+            disabled={!form.uf || !form.distributor}
+            className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            Avançar para consumo e telhado
+          </button>
+        </div>
+      )}
+
+      {step === "consumption" && (
+        <section className="border rounded-lg p-4 bg-slate-50">
+          <ConsumptionRoofForm
+            defaultValues={form.consumptionRoof}
+            onChange={handleConsumptionRoofChange}
+            submitLabel="Concluir simulação"
+          />
+        </section>
+      )}
+
+      {step === "consumption" && (
+        <div className="flex justify-between items-center">
+          <button
+            onClick={goToLocation}
+            className="px-4 py-2 text-sm rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            Voltar à localização
+          </button>
+          <button
+            disabled={!form.consumptionRoof}
+            className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            Concluir simulação
+          </button>
+        </div>
+      )}
     </main>
   );
 }

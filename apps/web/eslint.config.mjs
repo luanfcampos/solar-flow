@@ -10,6 +10,14 @@ export default tseslint.config(
       parserOptions: {
         project: ["./tsconfig.json"],
         tsconfigRootDir: import.meta.dirname,
+        ecmaVersion: "latest",
+        sourceType: "module",
+        jsx: true,
+      },
+    },
+    settings: {
+      react: {
+        version: "19",
       },
     },
     rules: {
