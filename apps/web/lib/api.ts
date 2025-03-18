@@ -14,6 +14,32 @@ export interface DistributorDto {
   uf: string;
 }
 
+/** Public simulation result returned by the API. */
+export interface SimulationDto {
+  publicId: string;
+  calculationVersion: string;
+  targetKwp: string;
+  installedKwp: string;
+  modules: number;
+  requiredArea: string;
+  availableArea?: string;
+  fits: boolean;
+  areaShortfall?: string;
+  annualSpecificYield: string;
+  monthlyGeneration: ReadonlyArray<string>;
+  annualGeneration: string;
+  annualTargetConsumption: string;
+  totalInvestment: string;
+  simplePaybackYear: number | null;
+  npv: string;
+  irr: number | null;
+  firstYearSavings: string;
+  annualAvoidedEmissions: string;
+  irradianceSource: string;
+  irradianceVersion: string;
+  irradianceDistanceKm: number;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}/v1${path}`, {
     headers: { "Content-Type": "application/json", ...options.headers },
@@ -31,4 +57,31 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export async function listDistributors(uf?: string): Promise<DistributorDto[]> {
   const qs = uf ? `?uf=${encodeURIComponent(uf)}` : "";
   return request<DistributorDto[]>(`/distributors${qs}`);
+}
+
+/** Input for creating a simulation. */
+export interface CreateSimulationInput {
+  cep?: string;
+  latitude?: number;
+  longitude?: number;
+  distributorId?: string;
+  connectionType: "monofasico" | "bifasico" | "trifasico";
+  monthlyConsumption?: number;
+  monthlyConsumptionValues?: ReadonlyArray<number>;
+  roof: {
+    azimuth: number;
+    tilt: number;
+    availableArea?: number;
+  };
+  module?: { wp: number; area: number };
+}
+
+/** Recalcula, salva e retorna o resultado público de uma simulação. */
+export async function createSimulation(
+  input: CreateSimulationInput,
+): Promise<SimulationDto> {
+  return request<SimulationDto>("/simulations", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
