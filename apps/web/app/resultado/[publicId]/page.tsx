@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getSimulation, type SimulationDto } from "../../../lib/api";
 import { MonthlyChart } from "../../../components/monthly-chart";
+import { AssumptionsEditor } from "../../../components/assumptions-editor";
 
 interface ResultPageProps {
   params: { publicId: string };
@@ -20,6 +21,7 @@ export default function ResultPage({ params }: ResultPageProps) {
   const [result, setResult] = useState<SimulationDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAssumptions, setShowAssumptions] = useState(false);
 
   const fetchResult = useCallback(async () => {
     setLoading(true);
@@ -251,11 +253,12 @@ export default function ResultPage({ params }: ResultPageProps) {
           Altere as premissas financeiras e recalcule com uma nova versão.
         </p>
         <button
-          onClick={() => {}}
+          onClick={() => setShowAssumptions((prev) => !prev)}
           className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
         >
-          Abrir editor de premissas
+          {showAssumptions ? "Ocultar editor de premissas" : "Abrir editor de premissas"}
         </button>
+        {showAssumptions && <AssumptionsEditor />}
       </section>
     </main>
   );
