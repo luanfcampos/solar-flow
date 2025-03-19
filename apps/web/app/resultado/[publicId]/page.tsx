@@ -100,6 +100,12 @@ export default function ResultPage({ params }: ResultPageProps) {
         </div>
       </div>
 
+      {Number(result.annualTargetConsumption) === 0 && (
+        <p className="text-sm text-amber-600 bg-amber-50 p-3 rounded-md border border-amber-200 mb-4" role="alert">
+          Dados incompletos: nenhum consumo foi informado. A geração é exibida
+          como estimativa isolada; o dimensionamento econômico requer consumo.
+        </p>
+      )}
       {/* Gráfico mensal */}
       <MonthlyChart monthlyGeneration={result.monthlyGeneration} />
 
