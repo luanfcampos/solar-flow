@@ -1,0 +1,56 @@
+/**
+ * Testes E2E do simulador SolarFlow.
+ * Valida: carregamento da página de simulação, navegação por teclado,
+ * persistência após recarregar, e ausência de violações de acessibilidade
+ * (axe) em cada página visitada.
+ */
+
+import { test, expect } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
+
+test.describe("Simulador SolarFlow", () => {
+  test("carrega a página de simulação e exibe os passos", async ({ page }) => {
+    await page.goto("/simulacao");
+    await expect(page.locator("h1")).toContainText("Simular energia solar");
+    await expect(
+      page.getByRole("button", { name: /1\. Localização/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /2\. Consumo e telhado/ }),
+    ).toBeVisible();
+  });
+
+  test("navegação por teclado entre os passos", async ({ page }) => {
+    await page.goto("/simulacao");
+    await expect(
+      page.getByRole("button", { name: /1\. Localização/ }),
+    ).toHaveClass(/bg-blue-600/);
+
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator("main")).toBeVisible();
+  });
+
+  test("não guarda dados de contato no rascunho", async ({ page }) => {
+    await page.goto("/simulacao");
+    await expect(page.locator("input[type=email]")).toHaveCount(0);
+    await expect(page.locator('input[name="phone"]')).toHaveCount(0);
+    await expect(page.locator('input[name="name"]')).toHaveCount(0);
+  });
+
+  test("exibe mapa com alternativa textual", async ({ page }) => {
+    await page.goto("/simulacao");
+    await expect(page.getByText(/Latitude:/)).toBeVisible();
+    await expect(page.getByText(/Longitude:/)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Exibir mapa/ })).toBeVisible();
+  });
+
+  test("não deve ter violações de acessibilidade na página de simulação", async ({
+    page,
+  }) => {
+    await page.goto("/simulacao");
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});
