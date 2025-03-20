@@ -9,6 +9,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { ViaCepAddress } from "../../lib/viacep";
 import { CepLookup } from "../../components/cep-lookup";
 import { Map } from "../../components/map";
@@ -22,6 +23,7 @@ import {
   type SimulationDraft,
 } from "../../lib/draft";
 import type { ConsumptionRoofInput } from "../../components/consumption-roof-form";
+import { createSimulation } from "../../lib/api";
 
 /** Centro de Viçosa, MG, usado como aproximação quando não há coordenadas. */
 const VICOSA_LAT = -20.7587;
@@ -47,6 +49,8 @@ export default function SimulacaoPage() {
     longitude: VICOSA_LON,
     distributor: null,
   });
+  const [submitting, setSubmitting] = useState(false);
+  const router = useRouter();
 
   const handleLatitudeChange = useCallback((value: string) => {
     setForm((prev) => ({
@@ -99,6 +103,34 @@ export default function SimulacaoPage() {
     };
     saveDraft(draft);
   }, [form]);
+
+  const handleFinishSimulation = useCallback(async () => {
+    if (!form.consumptionRoof || !form.distributor) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const input = {
+        cep: form.cep || undefined,
+        latitude: form.latitude,
+        longitude: form.longitude,
+        distributorId: form.distributor.id,
+        connectionType: form.consumptionRoof.connectionType,
+        monthlyConsumption: form.consumptionRoof.monthlyConsumption,
+        monthlyConsumptionValues: form.consumptionRoof.monthlyConsumptionValues,
+        roof: {
+          azimuth: form.consumptionRoof.roof.azimuth,
+          tilt: form.consumptionRoof.roof.tilt,
+          availableArea: form.consumptionRoof.roof.availableArea,
+        },
+      };
+      const result = await createSimulation(input);
+      void router.push(`/resultado/${result.publicId}`);
+    } catch {
+      setSubmitting(false);
+      // Erro tratado pelo componente de erro da API; aqui apenas reinicia o botão.
+    }
+  }, [form, router]);
 
   const handleAddressFound = useCallback((address: ViaCepAddress) => {
     setForm((prev) => ({ ...prev, uf: address.uf, cep: address.cep }));
@@ -247,10 +279,13 @@ export default function SimulacaoPage() {
             Voltar à localização
           </button>
           <button
-            disabled={!form.consumptionRoof}
+            onClick={() => {
+              void handleFinishSimulation();
+            }}
+            disabled={!form.consumptionRoof || submitting}
             className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            Concluir simulação
+            {submitting ? "Enviando..." : "Concluir simulação"}
           </button>
         </div>
       )}
