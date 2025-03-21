@@ -1,0 +1,29 @@
+{
+  "name": "@solar-flow/worker",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SolarFlow background worker (BullMQ) - executable separada",
+  "main": "dist/main.js",
+  "types": "dist/main.d.ts",
+  "scripts": {
+    "build": "tsc --build",
+    "start": "node dist/main.js",
+    "lint": "eslint src --ext .ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "6.4.1",
+    "bullmq": "5.41.6",
+    "ioredis": "5.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.13.5",
+    "eslint": "9.21.0",
+    "typescript": "5.7.3",
+    "typescript-eslint": "8.25.0",
+    "vitest": "3.0.7"
+  },
+  "engines": {
+    "node": "22.14.0"
+  }
+}

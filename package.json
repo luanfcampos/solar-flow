@@ -8,8 +8,8 @@
     "prepare": "pnpm -r run prepare",
     "lint": "pnpm -r run lint",
     "typecheck": "pnpm -r run typecheck",
-    "test": "pnpm -r run test",
-    "test:ci": "pnpm -r run test:ci",
+    "test": "pnpm -r run --if-present test",
+    "test:ci": "pnpm -r run --if-present test:ci",
     "build": "pnpm -r run build"
   },
   "devDependencies": {
