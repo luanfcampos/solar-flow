@@ -4,8 +4,9 @@
  * A proposta ainda não é entregue; a entrega é feita pelo worker da BullMQ.
  */
 
-import { Injectable } from "@nestjs/common";
+import { Injectable, ConflictException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { createHash, randomUUID } from "crypto";
 import { CreateLeadDto } from "./dto/create-lead.dto";
 import { CreateLeadResponseDto, LeadDto } from "./dto/lead.dto";
 
@@ -15,17 +16,43 @@ export class LeadsService {
 
   /**
    * Cria um lead com consentimento e a proposta associada em status pending.
+   * Suporta idempotência via idempotencyKey: mesma chave + mesmo corpo reproduz
+   * a proposta já existente; mesma chave + corpo diferente falha com 409.
    * Toda a gravação é atômica: se falhar, nada fica persistido.
    *
    * @param dto - Dados validados do lead
-   * @returns Lead e proposta criados
+   * @param idempotencyKey - Chave idempotente opcional (cabeçalho Idempotency-Key)
+   * @returns Lead e proposta criados (ou existentes, em caso de reprodução)
    */
-  async create(dto: CreateLeadDto): Promise<CreateLeadResponseDto> {
+  async create(
+    dto: CreateLeadDto,
+    idempotencyKey?: string,
+  ): Promise<CreateLeadResponseDto> {
+    const bodyHash = this.hashBody(dto);
+
+    if (idempotencyKey) {
+      const existing = await this.prisma.proposal.findUnique({
+        where: { idempotencyKey },
+        include: { lead: true },
+      });
+      if (existing) {
+        if (existing.bodyHash === bodyHash) {
+          // Mesma chave + mesmo corpo: reproduz o pedido existente.
+          return this.toResponse(existing.lead, existing);
+        }
+        // Mesma chave + corpo diferente: conflita.
+        throw new ConflictException(
+          "Idempotency key already used with a different request body",
+        );
+      }
+    }
+
     const now = new Date();
     const retentionUntil = new Date(
       now.getTime() + 365 * 24 * 60 * 60 * 1000,
     ); // política de demo: 12 meses
 
+    const key = idempotencyKey ?? randomUUID();
     const result = await this.prisma.$transaction(async (tx) => {
       const lead = await tx.lead.create({
         data: {
@@ -45,7 +72,8 @@ export class LeadsService {
           leadId: lead.id,
           status: "pending",
           object: "SolarFlow proposta de simulação fotovoltaica",
-          idempotencyKey: crypto.randomUUID(),
+          idempotencyKey: key,
+          bodyHash,
         },
       });
 
@@ -53,6 +81,17 @@ export class LeadsService {
     });
 
     return this.toResponse(result.lead, result.proposal);
+  }
+
+  private hashBody(dto: CreateLeadDto): string {
+    const payload = {
+      name: dto.name,
+      email: dto.email,
+      phone: dto.phone,
+      consent: dto.consent,
+      consentVersion: dto.consentVersion,
+    };
+    return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }
 
   private toResponse(

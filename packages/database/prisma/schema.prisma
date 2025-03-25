@@ -135,6 +135,7 @@ model Proposal {
   lead         Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
   status       String   @default("pending") // pending, sent, downloaded, expired
   object       String   // Objeto da proposta
+  bodyHash     String?  // Hash do corpo da requisição (idempotência: mesmo chave + mesmo corpo reproduz)
   attempts     Int      @default(0)
   error        String?  // Erro seguro (sanitizado)
   idempotencyKey String @unique // Chave idempotente única
