@@ -9,12 +9,12 @@ import {
   IsEmail,
   IsIn,
   IsString,
-  Min,
+  MinLength,
 } from "class-validator";
 
 export class CreateLeadDto {
   @IsString()
-  @Min(1)
+  @MinLength(1)
   name!: string;
 
   @IsString()
@@ -22,7 +22,7 @@ export class CreateLeadDto {
   email!: string;
 
   @IsString()
-  @Min(1)
+  @MinLength(1)
   phone!: string;
 
   /** Consentimento explícito do titular para tratamento de dados (LGPD). Deve ser true. */
@@ -31,6 +31,6 @@ export class CreateLeadDto {
   consent!: true;
 
   @IsString()
-  @Min(1)
+  @MinLength(1)
   consentVersion!: string;
 }
