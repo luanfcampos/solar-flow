@@ -10,9 +10,10 @@ import { LeadsService } from "./leads.service";
 import { PrismaModule } from "../prisma/prisma.module";
 import { RateLimiterMiddleware } from "../common/rate-limiter/rate-limiter.middleware";
 import { RateLimiterService } from "../common/rate-limiter/rate-limiter.service";
+import { QueueModule } from "../queue/queue.module";
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, QueueModule],
   controllers: [LeadsController],
   providers: [LeadsService, RateLimiterService],
 })

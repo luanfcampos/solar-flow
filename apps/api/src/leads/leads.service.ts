@@ -4,15 +4,21 @@
  * A proposta ainda não é entregue; a entrega é feita pelo worker da BullMQ.
  */
 
-import { Injectable, ConflictException } from "@nestjs/common";
+import { Injectable, ConflictException, Logger } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { createHash, randomUUID } from "crypto";
 import { CreateLeadDto } from "./dto/create-lead.dto";
 import { CreateLeadResponseDto, LeadDto } from "./dto/lead.dto";
+import { QueueService } from "../queue/queue.service";
 
 @Injectable()
 export class LeadsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(LeadsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly queue: QueueService,
+  ) {}
 
   /**
    * Cria um lead com consentimento e a proposta associada em status pending.
@@ -78,6 +84,17 @@ export class LeadsService {
       });
 
       return { lead, proposal };
+    });
+
+    // Enfileira a entrega fora da transação (a fila não é transacional com o banco).
+    // Se falhar, a proposta fica pendente e a varredura de recuperação reinsere.
+    await this.queue.enqueueProposal(key, {
+      proposalId: result.proposal.id,
+      leadId: result.lead.id,
+    });
+
+    this.logger.log("Lead e proposta criados, job de entrega enfileirado", {
+      proposalId: result.proposal.id,
     });
 
     return this.toResponse(result.lead, result.proposal);
