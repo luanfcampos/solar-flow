@@ -80,6 +80,7 @@ export class LeadsService {
           object: "SolarFlow proposta de simulação fotovoltaica",
           idempotencyKey: key,
           bodyHash,
+          simulationId: dto.simulationId ?? null,
         },
       });
 
