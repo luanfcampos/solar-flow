@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   },
   text: {
     marginBottom: 4,
-    leading: 1.35,
+    lineHeight: 1.35,
   },
   bold: {
     fontWeight: "bold",
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
   small: {
     fontSize: 8,
     color: "#6b7280",
-    leading: 1.3,
+    lineHeight: 1.3,
   },
   table: {
     width: "100%",
@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     borderTopColor: "#e5e7eb",
     paddingTop: 8,
     marginTop: 14,
-    leading: 1.3,
+    lineHeight: 1.3,
   },
 });
 
@@ -214,7 +214,7 @@ export function ProposalDocument({
           {money(c.firstYearSavings)}
         </Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>Emissões evitadas (tCO₂/ano):</Text>{" "}
+          <Text style={styles.bold}>Emissões evitadas (tCO2/ano):</Text>{" "}
           {number2(c.annualAvoidedEmissions)}
         </Text>
 
@@ -258,7 +258,7 @@ export function ProposalDocument({
           {percent(data.assumptions.selfConsumptionRatio)}
         </Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>Fator de emissão (tCO₂/MWh):</Text>{" "}
+          <Text style={styles.bold}>Fator de emissão (tCO2/MWh):</Text>{" "}
           {number2(data.assumptions.emissionFactor)}
         </Text>
 
@@ -268,7 +268,7 @@ export function ProposalDocument({
           {money(c.totalInvestment)}
         </Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>NPV (R$):</Text> {money(c.npv)}
+          <Text style={styles.bold}>VPL (R$):</Text> {money(c.npv)}
         </Text>
         <Text style={styles.text}>
           <Text style={styles.bold}>TIR (ao ano):</Text>{" "}
