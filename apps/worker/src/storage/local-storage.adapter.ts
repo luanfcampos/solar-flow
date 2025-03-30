@@ -6,11 +6,15 @@
  */
 
 import type { StoragePort } from "./storage.port.js";
+import { dirname, join } from "path";
 import { mkdirSync, writeFileSync } from "fs";
-import { join } from "path";
 
 function defaultDir(): string {
   return process.env["STORAGE_PRIVATE_DIR"] ?? join(process.cwd(), "private", "proposals");
+}
+
+function pdfKey(key: string): string {
+  return key.toLowerCase().endsWith(".pdf") ? key : `${key}.pdf`;
 }
 
 export class LocalStorageAdapter implements StoragePort {
@@ -22,7 +26,8 @@ export class LocalStorageAdapter implements StoragePort {
   }
 
   async upload(key: string, buffer: Buffer, _contentType: string): Promise<{ key: string; path: string }> {
-    const path = join(this.dir, `${key}.pdf`);
+    const path = join(this.dir, pdfKey(key));
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, buffer);
     return { key, path };
   }

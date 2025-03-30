@@ -32,6 +32,9 @@ pnpm-debug.log*
 coverage/
 .nyc_output/
 
+# Arquivos privados do modo demo
+private/
+
 # Docker
 docker-compose.override.yml
 
