@@ -27,6 +27,13 @@ export default tseslint.config(
     rules: { "@typescript-eslint/consistent-type-imports": "off" },
   },
   {
+    // O worker é ESM ("type": "module") com moduleResolution nodenext, portanto
+    // importações relativas precisam da extensão ".js"; o ESLint não consegue
+    // classificar essas importações como tipo/valor de forma confiável.
+    files: ["**/apps/worker/src/**/*.ts"],
+    rules: { "@typescript-eslint/consistent-type-imports": "off" },
+  },
+  {
     ignores: ["dist/", "build/", "node_modules/", "*.config.*", "coverage/"],
   }
 );
