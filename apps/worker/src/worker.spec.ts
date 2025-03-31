@@ -1,10 +1,15 @@
 /**
- * Testes do worker de propostas: renderização do PDF.
+ * Testes do worker de propostas: renderização do PDF e idempotência do
+ * processamento de jobs (não duplica PDFs no reprocessamento).
  */
 
 import { describe, expect, it } from "vitest";
 import { renderProposalPDF } from "./pdf/proposal-document.js";
+import { buildPDFData } from "./processor.js";
+import { processSendProposalJob } from "./processor.js";
 import type { ProposalPDFData } from "./pdf/types.js";
+import type { StoragePort } from "./storage/storage.port.js";
+import type { PrismaClient } from "@prisma/client";
 
 const pdfData: ProposalPDFData = {
   proposalId: "proposal-001",
@@ -51,5 +56,109 @@ describe("renderProposalPDF", () => {
     expect(buffer).toBeInstanceOf(Buffer);
     expect(buffer.length).toBeGreaterThan(1000);
     expect(buffer.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+  });
+});
+
+describe("buildPDFData", () => {
+  const baseProposal = {
+    id: "proposal-001",
+    status: "pending",
+    expiresAt: null,
+    lead: {
+      name: "Maria da Silva",
+      email: "maria.silva@exemplo.com.br",
+      phone: "+55 31 99999-0000",
+      consentVersion: "v1.0.0",
+    },
+    simulation: null,
+  } as unknown as { id: string; status: string; expiresAt: Date | null; lead: { name: string; email: string; phone: string; consentVersion: string }; simulation: null };
+
+  it("deve montar os dados do PDF a partir da proposta", () => {
+    const data = buildPDFData(baseProposal);
+
+    expect(data.proposalId).toBe("proposal-001");
+    expect(data.lead.name).toBe("Maria da Silva");
+    expect(data.lead.email).toBe("maria.silva@exemplo.com.br");
+    expect(data.calculation.installedKwp).toBe(0);
+    expect(data.calculation.modules).toBe(0);
+    expect(data.assumptions.version).toBe("não informada");
+  });
+});
+
+describe("processSendProposalJob", () => {
+  it("deve gerar o PDF uma vez e não duplicar no reprocessamento", async () => {
+    const uploads: Array<{ key: string; buffer: Buffer }> = [];
+    const updates: Array<{ id: string; data: unknown }> = [];
+    let findStatus = "pending";
+
+    const prisma = {
+      proposal: {
+        findUnique: async (args: { where: { id: string }; include: unknown }) => {
+          const id = args.where.id;
+          if (id !== "proposal-001") {
+            return null;
+          }
+          return {
+            id,
+            status: findStatus,
+            expiresAt: null,
+            lead: {
+              name: "Maria da Silva",
+              email: "maria.silva@exemplo.com.br",
+              phone: "+55 31 99999-0000",
+              consentVersion: "v1.0.0",
+            },
+            simulation: null,
+          };
+        },
+        update: async (args: { where: { id: string }; data: unknown }) => {
+          updates.push({ id: args.where.id, data: args.data });
+          if (args.where.id === "proposal-001") {
+            findStatus = "sent";
+          }
+          return args.where;
+        },
+      },
+    } as unknown as PrismaClient;
+
+    const storage = {
+      upload: async (key: string, buffer: Buffer, _contentType: string) => {
+        uploads.push({ key, buffer });
+        return { key, path: `/fake/${key}` };
+      },
+      getSignedUrl: async () => "http://localhost:3333/fake",
+    } as unknown as StoragePort;
+
+    await processSendProposalJob(
+      { prisma, storage },
+      { data: { proposalId: "proposal-001", leadId: "lead-001" } },
+    );
+    expect(uploads.length).toBe(1);
+    expect(uploads[0].key).toBe("proposals/proposal-001.pdf");
+    expect(updates.length).toBe(1);
+    expect((updates[0].data as { status?: string }).status).toBe("sent");
+
+    await processSendProposalJob(
+      { prisma, storage },
+      { data: { proposalId: "proposal-001", leadId: "lead-001" } },
+    );
+    expect(uploads.length).toBe(1);
+    expect(updates.length).toBe(1);
+  });
+
+  it("deve lançar erro quando a proposta não existe", async () => {
+    const prisma = {
+      proposal: {
+        findUnique: async () => null,
+      },
+    } as unknown as PrismaClient;
+    const storage = {
+      upload: async () => ({ key: "", path: "" }),
+      getSignedUrl: async () => "",
+    } as unknown as StoragePort;
+
+    await expect(
+      processSendProposalJob({ prisma, storage }, { data: { proposalId: "inexistente", leadId: "lead-001" } }),
+    ).rejects.toThrow(/not found/);
   });
 });

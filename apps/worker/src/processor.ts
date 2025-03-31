@@ -11,6 +11,7 @@ import { randomUUID } from "crypto";
 import { createStorageAdapter } from "./storage/storage.factory.js";
 import { renderProposalPDF } from "./pdf/proposal-document.js";
 import type { ProposalPDFData } from "./pdf/types.js";
+import type { StoragePort } from "./storage/storage.port.js";
 
 const PROPOSALS_QUEUE = "proposals";
 const SEND_PROPOSAL_JOB = "send-proposal";
@@ -39,7 +40,7 @@ interface RawFinance {
 
 interface RawResults {
   sizing?: RawSizing;
-  energy?: { savings?: unknown };
+  billing?: { savings?: unknown };
   finance?: RawFinance;
   emissions?: { annualAvoided?: unknown };
 }
@@ -74,14 +75,13 @@ interface ProposalShape {
   } | null;
 }
 
-function buildPDFData(proposal: ProposalShape): ProposalPDFData {
+export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
   const simulation = proposal.simulation;
   const results = (simulation?.results ?? {}) as unknown as RawResults;
   const sizing = results.sizing ?? {};
   const finance = results.finance ?? {};
-  const energy = results.energy ?? {};
+  const billing = results.billing ?? {};
   const emissions = results.emissions ?? {};
-
   const assumption = simulation?.assumption ?? null;
 
   const monthlyConsumption = (() => {
@@ -106,7 +106,7 @@ function buildPDFData(proposal: ProposalShape): ProposalPDFData {
     proposalId: proposal.id,
     proposalStatus: proposal.status,
     downloadValidUntil: proposal.expiresAt
-      ? new Date(proposal.expiresAt).toLocaleDateString("pt-BR")
+      ? new Date(proposal.expiresAt).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })
       : "",
     lead: {
       name: proposal.lead.name,
@@ -130,7 +130,7 @@ function buildPDFData(proposal: ProposalShape): ProposalPDFData {
       annualGeneration: Number(sizing.annualGeneration ?? 0),
       annualTargetConsumption: Number(sizing.annualTargetConsumption ?? 0),
       requiredArea: Number(sizing.requiredArea ?? 0),
-      firstYearSavings: Number(energy.savings ?? 0),
+      firstYearSavings: Number(billing.savings ?? 0),
       totalInvestment: Number(finance.totalInvestment ?? 0),
       npv: Number(finance.npv ?? 0),
       irr: finance.irr == null ? null : Number(finance.irr),
@@ -153,6 +153,55 @@ function buildPDFData(proposal: ProposalShape): ProposalPDFData {
   };
 }
 
+/**
+ * Processa um job de envio de proposta. Extraído para ser testável com doubles
+ * de Prisma e armazenamento.
+ */
+export async function processSendProposalJob(
+  ctx: { prisma: PrismaClient; storage: StoragePort },
+  job: { data: SendProposalPayload },
+): Promise<void> {
+  if (!job.data?.proposalId) {
+    return;
+  }
+
+  const { proposalId } = job.data;
+
+  const proposal = await ctx.prisma.proposal.findUnique({
+    where: { id: proposalId },
+    include: {
+      lead: true,
+      simulation: { include: { assumption: true } },
+    },
+  });
+
+  if (!proposal) {
+    throw new Error(`Proposal ${proposalId} not found`);
+  }
+
+  // Já processado: não duplica o PDF (idem-potência do processamento).
+  if (proposal.status === "sent") {
+    return;
+  }
+
+  // A validade é definida antes da renderização para constar no próprio PDF.
+  const downloadToken = randomUUID();
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const data = buildPDFData({ ...(proposal as unknown as ProposalShape), expiresAt });
+  const buffer = await renderProposalPDF(data);
+
+  await ctx.storage.upload(`proposals/${proposal.id}.pdf`, buffer, "application/pdf");
+
+  await ctx.prisma.proposal.update({
+    where: { id: proposal.id },
+    data: {
+      status: "sent",
+      downloadToken,
+      expiresAt,
+    },
+  });
+}
+
 export function runProcessor(connection: Redis, prisma: PrismaClient): Worker {
   const storage = createStorageAdapter();
 
@@ -162,42 +211,7 @@ export function runProcessor(connection: Redis, prisma: PrismaClient): Worker {
       if (job.name !== SEND_PROPOSAL_JOB) {
         return;
       }
-
-      const { proposalId } = job.data;
-
-      const proposal = await prisma.proposal.findUnique({
-        where: { id: proposalId },
-        include: {
-          lead: true,
-          simulation: { include: { assumption: true } },
-        },
-      });
-
-      if (!proposal) {
-        throw new Error(`Proposal ${proposalId} not found`);
-      }
-
-      // Já processado: não duplica o PDF (idem-potência do processamento).
-      if (proposal.status === "sent") {
-        return;
-      }
-
-      const data = buildPDFData(proposal as unknown as ProposalShape);
-      const buffer = await renderProposalPDF(data);
-
-      const downloadToken = randomUUID();
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-      await storage.upload(`proposals/${proposal.id}.pdf`, buffer, "application/pdf");
-
-      await prisma.proposal.update({
-        where: { id: proposal.id },
-        data: {
-          status: "sent",
-          downloadToken,
-          expiresAt,
-        },
-      });
+      await processSendProposalJob({ prisma, storage }, job);
     },
     { connection },
   );
