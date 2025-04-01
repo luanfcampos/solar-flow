@@ -5,7 +5,7 @@
  * pendentes que ficaram para trás entre o banco e a fila.
  */
 
-import { Injectable, OnModuleDestroy, Logger } from "@nestjs/common";
+import { Injectable, OnModuleDestroy, OnModuleInit, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { Queue } from "bullmq";
 import Redis from "ioredis";
@@ -34,10 +34,16 @@ const PROPOSAL_JOB_OPTIONS = {
 };
 
 @Injectable()
-export class QueueService implements OnModuleDestroy {
+export class QueueService implements OnModuleDestroy, OnModuleInit {
   private readonly logger = new Logger(QueueService.name);
   private readonly connection: Redis;
   readonly proposals: Queue;
+
+  /**
+   * Intervalo de repetição do sync semanal de tarifas: 7 dias em ms.
+   * Mantido como constante para facilitar testes e ajustes futuros.
+   */
+  private readonly TARIFF_SYNC_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
   constructor(
     private readonly configService: ConfigService,
@@ -49,6 +55,33 @@ export class QueueService implements OnModuleDestroy {
     this.proposals = new Queue(PROPOSALS_QUEUE, {
       connection: this.connection,
     });
+  }
+
+  /**
+   * Agenda a sincronização semanal de tarifas como um job recorrente do
+   * BullMQ. Executa a cada 7 dias, independentemente de instâncias da API.
+   * O job é idempotente: mesmo nome e dados não duplicam a repetição.
+   */
+  async scheduleTariffSync(): Promise<void> {
+    await this.proposals.add(
+      TARIFF_SYNC_JOB,
+      { source: "ANEEL", triggeredBy: "weekly-sync" },
+      {
+        repeat: {
+          every: this.TARIFF_SYNC_INTERVAL_MS,
+        },
+        removeOnFail: 0,
+        removeOnComplete: 0,
+      },
+    );
+    this.logger.log("Sync semanal de tarifas agendado", {
+      job: TARIFF_SYNC_JOB,
+      intervalMs: this.TARIFF_SYNC_INTERVAL_MS,
+    });
+  }
+
+  async onModuleInit(): Promise<void> {
+    await this.scheduleTariffSync();
   }
 
   /**
