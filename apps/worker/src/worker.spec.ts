@@ -122,8 +122,8 @@ describe("processSendProposalJob", () => {
     } as unknown as PrismaClient;
 
     const storage = {
-      upload: async (key: string, buffer: Buffer, _contentType: string) => {
-        uploads.push({ key, buffer });
+      upload: async (key: string, _buffer: Buffer, _contentType: string) => {
+        uploads.push({ key, buffer: _buffer });
         return { key, path: `/fake/${key}` };
       },
       getSignedUrl: async () => "http://localhost:3333/fake",
@@ -160,5 +160,98 @@ describe("processSendProposalJob", () => {
     await expect(
       processSendProposalJob({ prisma, storage }, { data: { proposalId: "inexistente", leadId: "lead-001" } }),
     ).rejects.toThrow(/not found/);
+  });
+
+  it("deve propagar erro quando o armazenamento falha (job falhado)", async () => {
+    const prisma = {
+      proposal: {
+        findUnique: async (args: { where: { id: string }; include: unknown }) => {
+          if (args.where.id !== "proposal-001") {
+            return null;
+          }
+          return {
+            id: "proposal-001",
+            status: "pending",
+            expiresAt: null,
+            lead: {
+              name: "Maria da Silva",
+              email: "maria.silva@exemplo.com.br",
+              phone: "+55 31 99999-0000",
+              consentVersion: "v1.0.0",
+            },
+            simulation: null,
+          };
+        },
+      },
+    } as unknown as PrismaClient;
+
+    const storage = {
+      upload: async () => {
+        throw new Error("storage unavailable");
+      },
+      getSignedUrl: async () => "",
+    } as unknown as StoragePort;
+
+    await expect(
+      processSendProposalJob({ prisma, storage }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
+    ).rejects.toThrow(/storage unavailable/);
+  });
+
+  it("deve manter status pendente quando o upload ocorre mas a gravação falha (envio incerto)", async () => {
+    let findStatus = "pending";
+    let updateAttempts = 0;
+
+    const prisma = {
+      proposal: {
+        findUnique: async (args: { where: { id: string }; include: unknown }) => {
+          if (args.where.id !== "proposal-001") {
+            return null;
+          }
+          return {
+            id: "proposal-001",
+            status: findStatus,
+            expiresAt: null,
+            lead: {
+              name: "Maria da Silva",
+              email: "maria.silva@exemplo.com.br",
+              phone: "+55 31 99999-0000",
+              consentVersion: "v1.0.0",
+            },
+            simulation: null,
+          };
+        },
+        update: async () => {
+          updateAttempts++;
+          if (updateAttempts === 1) {
+            throw new Error("database write failed");
+          }
+          findStatus = "sent";
+          return { id: "proposal-001" };
+        },
+      },
+    } as unknown as PrismaClient;
+
+    const storage = {
+      upload: async (key: string, _buffer: Buffer, _contentType: string) => {
+        return { key, path: `/fake/${key}` };
+      },
+      getSignedUrl: async () => "",
+    } as unknown as StoragePort;
+
+    // Primeira tentativa: upload ocorre, gravação falha → envio incerto.
+    await expect(
+      processSendProposalJob({ prisma, storage }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
+    ).rejects.toThrow(/database write failed/);
+
+    expect(updateAttempts).toBe(1);
+    expect(findStatus).toBe("pending");
+
+    // Retry: como o status ainda é "pending", o job tenta novamente e desta vez grava.
+    await processSendProposalJob(
+      { prisma, storage },
+      { data: { proposalId: "proposal-001", leadId: "lead-001" } },
+    );
+    expect(updateAttempts).toBe(2);
+    expect(findStatus).toBe("sent");
   });
 });
