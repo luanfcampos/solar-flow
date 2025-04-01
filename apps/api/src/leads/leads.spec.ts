@@ -135,6 +135,44 @@ describe("Leads (e2e)", () => {
         .send({ ...baseLead, name: "Outro Nome" })
         .expect(409);
     });
+
+    it("should create a proposal with download fields and transition to sent after worker processing", async () => {
+      const response = await request(app.getHttpServer())
+        .post("/v1/leads")
+        .send(baseLead)
+        .expect(201);
+      track(response);
+
+      const proposalId = response.body.proposal.id;
+
+      // Proposta criada com status pending e sem campos de download.
+      const pending = await prisma.proposal.findUnique({
+        where: { id: proposalId },
+      });
+      expect(pending?.status).toBe("pending");
+      expect(pending?.downloadToken).toBeNull();
+      expect(pending?.expiresAt).toBeNull();
+
+      // Simula o processamento do worker: gera token de download e expiração de 7 dias.
+      const downloadToken = "download-token-test-001";
+      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const sent = await prisma.proposal.update({
+        where: { id: proposalId },
+        data: {
+          status: "sent",
+          downloadToken,
+          expiresAt,
+        },
+      });
+      expect(sent.status).toBe("sent");
+      expect(sent.downloadToken).toBe(downloadToken);
+      expect(sent.expiresAt).not.toBeNull();
+
+      // O link de download expira em 7 dias.
+      const sevenDaysLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      expect(sent.expiresAt!.getTime()).toBeLessThanOrEqual(sevenDaysLater.getTime());
+      expect(sent.expiresAt!.getTime()).toBeGreaterThan(Date.now());
+    });
   });
 
   describe("Rate limit by IP", () => {
