@@ -10,6 +10,7 @@ import { processSendProposalJob } from "./processor.js";
 import type { ProposalPDFData } from "./pdf/types.js";
 import type { StoragePort } from "./storage/storage.port.js";
 import type { PrismaClient } from "@prisma/client";
+import { createGunzip } from "zlib";
 
 const pdfData: ProposalPDFData = {
   proposalId: "proposal-001",
@@ -57,7 +58,68 @@ describe("renderProposalPDF", () => {
     expect(buffer.length).toBeGreaterThan(1000);
     expect(buffer.subarray(0, 5).toString("ascii")).toBe("%PDF-");
   });
+
+  it("deve conter entradas, resultados, premissas, fontes, limitações e validade", async () => {
+    const buffer = await renderProposalPDF(pdfData);
+    const text = extractPdfText(buffer);
+
+    // Entradas do solicitante
+    expect(text).toContain("Maria da Silva");
+    expect(text).toContain("maria.silva@exemplo.com.br");
+    expect(text).toContain("+55 31 99999-0000");
+    expect(text).toContain("v1.0.0");
+
+    // Resultados da simulação
+    expect(text).toContain("3,50");
+    expect(text).toContain("5400");
+    expect(text).toContain("6000");
+    // Premissas de cálculo
+    expect(text).toContain("v1.0.0");
+    expect(text).toContain("3,50");
+    expect(text).toContain("0,5%");
+    expect(text).toContain("10,0%");
+    expect(text).toContain("25");
+    expect(text).toContain("30,0%");
+    expect(text).toContain("0,106");
+
+    // Fontes
+    expect(text).toContain("INPE/LABREN");
+    expect(text).toContain("2017");
+    expect(text).toContain("ANEEL");
+    expect(text).toContain("MCTI");
+
+    // Limitações
+    expect(text).toContain("estimativa educacional");
+    expect(text).toContain("Não promete economia");
+    expect(text).toContain("grupo A");
+    expect(text).toContain("baterias");
+
+    // Validade (7 dias)
+    expect(text).toContain("sete dias");
+    expect(text).toContain("Data de emissão");
+  });
 });
+
+function extractPdfText(buffer: Buffer): string {
+  const content = buffer.toString("latin1");
+  const streams: string[] = [];
+  let idx = 0;
+  while ((idx = content.indexOf("stream", idx)) !== -1) {
+    const start = content.indexOf("\n", idx) + 1;
+    const end = content.indexOf("endstream", start);
+    if (end === -1) break;
+    const compressed = content.slice(start, end);
+    try {
+      const gunzipped = createGunzip().compressSync(Buffer.from(compressed, "latin1"));
+      streams.push(gunzipped.toString("latin1"));
+    } catch {
+      // Stream não comprimido: usa como está.
+      streams.push(compressed);
+    }
+    idx = end + "endstream".length;
+  }
+  return streams.join(" ");
+}
 
 describe("buildPDFData", () => {
   const baseProposal = {
