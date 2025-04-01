@@ -13,12 +13,25 @@ import { PrismaService } from "../prisma/prisma.service";
 
 export const PROPOSALS_QUEUE = "proposals";
 export const SEND_PROPOSAL_JOB = "send-proposal";
+export const TARIFF_SYNC_JOB = "sync-tariffs";
 
 interface ProposalJobPayload {
   proposalId: string;
   leadId: string;
   recovery?: boolean;
 }
+
+/**
+ * Opções padrão dos jobs de proposta: 6 tentativas totais (1 inicial +
+ * até 5 novas) com backoff exponencial crescente. Falhas são mantidas
+ * (removeOnFail = 0) para auditoria e reprocessamento.
+ */
+const PROPOSAL_JOB_OPTIONS = {
+  removeOnFail: 0,
+  removeOnComplete: 1000,
+  attempts: 6,
+  backoff: { type: "exponential", delay: 1000 },
+};
 
 @Injectable()
 export class QueueService implements OnModuleDestroy {
@@ -52,8 +65,7 @@ export class QueueService implements OnModuleDestroy {
   ): Promise<void> {
     await this.proposals.add(SEND_PROPOSAL_JOB, payload, {
       jobId: idempotencyKey,
-      removeOnFail: 1000,
-      removeOnComplete: 1000,
+      ...PROPOSAL_JOB_OPTIONS,
     });
     this.logger.log(`Job enfileirado ${SEND_PROPOSAL_JOB}`, { jobId: idempotencyKey });
   }
@@ -82,8 +94,7 @@ export class QueueService implements OnModuleDestroy {
           recovery: true,
         } as ProposalJobPayload, {
           jobId: proposal.idempotencyKey,
-          removeOnFail: 1000,
-          removeOnComplete: 1000,
+          ...PROPOSAL_JOB_OPTIONS,
         });
         enqueued++;
       } catch {
