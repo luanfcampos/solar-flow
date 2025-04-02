@@ -90,3 +90,30 @@ export async function createSimulation(
 export async function getSimulation(publicId: string): Promise<SimulationDto> {
   return request<SimulationDto>(`/simulations/${encodeURIComponent(publicId)}`);
 }
+
+/** Status de uma proposta (pending, sent, downloaded, expired). */
+export interface ProposalStatusDto {
+  id: string;
+  status: string;
+  downloadToken?: string;
+  expiresAt?: string;
+  createdAt: string;
+}
+
+/** Consulta o status de uma proposta por ID. */
+export async function getProposalStatus(id: string): Promise<ProposalStatusDto> {
+  return request<ProposalStatusDto>(`/proposals/${encodeURIComponent(id)}/status`);
+}
+
+/** Faz o download do PDF privado de uma proposta. */
+export async function downloadProposalFile(id: string, token: string): Promise<Blob> {
+  const res = await fetch(
+    `${API_URL}/v1/proposals/${encodeURIComponent(id)}/file?token=${encodeURIComponent(token)}`,
+    { cache: "no-store" },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`API error ${res.status}: ${text}`);
+  }
+  return res.blob();
+}
