@@ -1,0 +1,70 @@
+/**
+ * Controller de propostas.
+ * Expõe GET /v1/proposals/{id}/status para consultar o status e
+ * GET /v1/proposals/{id}/download para validar o token e emitir URL assinada
+ * curta de download do PDF (válida pelo prazo restante, máximo 7 dias).
+ */
+
+import {
+  Controller, Get, Param, Query, NotFoundException, Post,
+} from "@nestjs/common";
+import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from "@nestjs/swagger";
+import { ProposalsService } from "./proposals.service";
+
+@Controller("proposals")
+@ApiTags("proposals")
+export class ProposalsController {
+  constructor(private readonly proposalsService: ProposalsService) {}
+
+  @Get(":id/status")
+  @ApiOperation({
+    summary: "Consulta o status de uma proposta",
+    description:
+      "Retorna o status da proposta (pending, sent, downloaded, expired) e, " +
+      "se já enviada, o token de download e a expiração do link.",
+  })
+  @ApiParam({ name: "id", type: String, description: "UUID da proposta" })
+  @ApiResponse({ status: 200, description: "Status da proposta" })
+  @ApiResponse({ status: 404, description: "Proposta não encontrada" })
+  async status(@Param("id") id: string) {
+    return this.proposalsService.getStatus(id);
+  }
+
+  @Get(":id/download")
+  @ApiOperation({
+    summary: "Valida o token e retorna URL assinada curta de download",
+    description:
+      "Valida o token opaco e a expiração (máximo 7 dias) e retorna uma URL " +
+      "assinada curta para download do PDF privado. Limitada pelo prazo restante.",
+  })
+  @ApiParam({ name: "id", type: String, description: "UUID da proposta" })
+  @ApiQuery({ name: "token", type: String, description: "Token opaco de download" })
+  @ApiResponse({ status: 200, description: "URL assinada de download" })
+  @ApiResponse({ status: 403, description: "Token inválido ou link expirado" })
+  @ApiResponse({ status: 404, description: "Proposta não encontrada" })
+  async download(@Param("id") id: string, @Query("token") token: string) {
+    if (!token) {
+      throw new NotFoundException("Download token is required");
+    }
+    const proposalId = await this.proposalsService.authorizeDownload(id, token);
+    return {
+      proposalId,
+      url: `/v1/proposals/${id}/file?token=${encodeURIComponent(token)}`,
+    };
+  }
+
+  @Post(":id/send-email")
+  @ApiOperation({
+    summary: "Reenvia o link da proposta por e-mail",
+    description:
+      "Envia o link da aplicação para o e-mail do solicitante. O link é válido " +
+      "por sete dias. Em modo demo, grava na caixa de saída local.",
+  })
+  @ApiParam({ name: "id", type: String, description: "UUID da proposta" })
+  @ApiResponse({ status: 200, description: "E-mail enfileirado para envio" })
+  @ApiResponse({ status: 403, description: "Proposta ainda não enviada" })
+  @ApiResponse({ status: 404, description: "Proposta não encontrada" })
+  async sendEmail(@Param("id") id: string) {
+    return this.proposalsService.sendProposalEmail(id);
+  }
+}
