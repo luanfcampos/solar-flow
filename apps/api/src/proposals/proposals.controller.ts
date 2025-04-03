@@ -7,9 +7,11 @@
 
 import {
   Controller, Get, Param, Query, NotFoundException, Post,
+  Res,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from "@nestjs/swagger";
 import { ProposalsService } from "./proposals.service";
+import type { Response } from "express";
 
 @Controller("proposals")
 @ApiTags("proposals")
@@ -66,5 +68,32 @@ export class ProposalsController {
   @ApiResponse({ status: 404, description: "Proposta não encontrada" })
   async sendEmail(@Param("id") id: string) {
     return this.proposalsService.sendProposalEmail(id);
+  }
+
+  @Get(":id/file")
+  @ApiOperation({
+    summary: "Faz o download do PDF privado da proposta",
+    description:
+      "Valida o token e a expiração e retorna o conteúdo do PDF armazenado de " +
+      "forma privada. Limitada pelo prazo restante do link (máximo 7 dias).",
+  })
+  @ApiParam({ name: "id", type: String, description: "UUID da proposta" })
+  @ApiQuery({ name: "token", type: String, description: "Token opaco de download" })
+  @ApiResponse({ status: 200, description: "PDF da proposta" })
+  @ApiResponse({ status: 403, description: "Token inválido ou link expirado" })
+  @ApiResponse({ status: 404, description: "Proposta ou arquivo não encontrado" })
+  async file(
+    @Param("id") id: string,
+    @Query("token") token: string,
+    @Res() res: Response,
+  ) {
+    if (!token) {
+      throw new NotFoundException("Download token is required");
+    }
+    const { buffer, fileName } = await this.proposalsService.getProposalFile(id, token);
+    res.set("Content-Type", "application/pdf");
+    res.set("Content-Disposition", `attachment; filename="${fileName}"`);
+    res.set("Content-Length", String(buffer.length));
+    return res.send(buffer);
   }
 }

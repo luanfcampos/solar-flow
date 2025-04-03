@@ -9,8 +9,14 @@ import { Injectable, NotFoundException, ForbiddenException, Logger } from "@nest
 import { PrismaService } from "../prisma/prisma.service";
 import { MailService } from "../mail/mail.service";
 import { ConfigService } from "@nestjs/config";
+import { readFileSync, existsSync } from "fs";
+import { join } from "path";
 
 const DOWNLOAD_VALID_FOR_MS = 7 * 24 * 60 * 60 * 1000;
+
+function proposalsDir(): string {
+  return process.env["STORAGE_PRIVATE_DIR"] ?? join(process.cwd(), "private", "proposals");
+}
 
 @Injectable()
 export class ProposalsService {
@@ -149,5 +155,26 @@ export class ProposalsService {
     this.logger.log("Proposal email sent", { proposalId: id, to: proposal.lead.email });
 
     return { messageId: "demo" };
+  }
+
+  /**
+   * Lê o arquivo PDF privado da proposta para download.
+   * Valida o token e a expiração antes de liberar o conteúdo.
+   * Em produção com S3, esse ponto serviria uma URL pré-assinada curta.
+   *
+   * @param id - UUID da proposta
+   * @param token - Token opaco de download
+   * @returns Buffer do PDF e nome do arquivo
+   */
+  async getProposalFile(id: string, token: string): Promise<{ buffer: Buffer; fileName: string }> {
+    await this.authorizeDownload(id, token);
+
+    const filePath = join(proposalsDir(), `${id}.pdf`);
+    if (!existsSync(filePath)) {
+      throw new NotFoundException("Proposal PDF file not found");
+    }
+
+    const buffer = readFileSync(filePath);
+    return { buffer, fileName: `${id}.pdf` };
   }
 }
