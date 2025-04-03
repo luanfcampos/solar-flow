@@ -1,0 +1,31 @@
+/**
+ * Módulo de autenticação.
+ * Configura o JwtModule com secret e expiração do access token,
+ * e registra o AuthService e o AuthController.
+ */
+
+import { Module } from "@nestjs/common";
+import { JwtModule } from "@nestjs/jwt";
+import { ConfigModule, ConfigService } from "@nestjs/config";
+import { AuthService } from "./auth.service";
+import { AuthController } from "./auth.controller";
+
+@Module({
+  imports: [
+    ConfigModule,
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.get<string>("jwtSecret") ?? "",
+        signOptions: {
+          expiresIn: configService.get<string>("jwtExpiresIn") ?? "15m",
+        },
+      }),
+      inject: [ConfigService],
+    }),
+  ],
+  providers: [AuthService],
+  controllers: [AuthController],
+  exports: [AuthService],
+})
+export class AuthModule {}

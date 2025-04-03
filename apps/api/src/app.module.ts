@@ -12,6 +12,7 @@ import { PinoLogger } from "./logger/pino-logger";
 import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { LeadsModule } from "./leads/leads.module";
+import { AuthModule } from "./auth/auth.module";
 import { SimulationsModule } from "./simulations/simulations.module";
 import { TariffsModule } from "./tariffs/tariffs.module";
 
@@ -48,6 +49,7 @@ import { TariffsModule } from "./tariffs/tariffs.module";
     SimulationsModule,
     TariffsModule,
     LeadsModule,
+    AuthModule,
   ],
   providers: [
     {
