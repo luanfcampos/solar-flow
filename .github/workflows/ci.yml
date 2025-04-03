@@ -58,10 +58,20 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7.4.2
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       # Test-only values for the ephemeral CI database
       NODE_ENV: test
       DATABASE_URL: postgresql://solarflow:solarflow@localhost:5432/solarflow
+      REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-only-jwt-secret-0000000000
       REFRESH_TOKEN_SECRET: ci-test-only-refresh-secret-000000
     steps:

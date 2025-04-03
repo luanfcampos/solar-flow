@@ -82,6 +82,16 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.scheduleTariffSync();
+    // Fecha a janela entre o commit no banco e o enfileiramento: reinsere
+    // propostas pendentes que ficaram para trás (recuperação banco-fila).
+    try {
+      const enqueued = await this.recoverPending(60 * 60 * 1000); // 1 hora
+      this.logger.log("Recuperação banco-fila concluída", { enqueued });
+    } catch (err) {
+      this.logger.warn("Recuperação banco-fila falhou", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 
   /**
