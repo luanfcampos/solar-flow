@@ -3,11 +3,14 @@
  * Expõe POST /v1/leads para registrar o pedido de proposta com consentimento.
  */
 
-import { Body, Controller, Headers, Post } from "@nestjs/common";
+import {
+  Body, Controller, Headers, Post, Req,
+} from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiHeader } from "@nestjs/swagger";
 import { LeadsService } from "./leads.service";
 import { CreateLeadDto } from "./dto/create-lead.dto";
 import { CreateLeadResponseDto } from "./dto/lead.dto";
+import type { Request } from "express";
 
 @Controller("leads")
 @ApiTags("leads")
@@ -41,7 +44,8 @@ export class LeadsController {
   create(
     @Body() dto: CreateLeadDto,
     @Headers("idempotency-key") idempotencyKey?: string,
+    @Req() req?: Request,
   ): Promise<CreateLeadResponseDto> {
-    return this.leadsService.create(dto, idempotencyKey);
+    return this.leadsService.create(dto, idempotencyKey, req?.ip);
   }
 }

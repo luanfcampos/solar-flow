@@ -4,12 +4,13 @@
  * A proposta ainda não é entregue; a entrega é feita pelo worker da BullMQ.
  */
 
-import { Injectable, ConflictException, Logger } from "@nestjs/common";
+import { Injectable, ConflictException, Logger, ForbiddenException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { createHash, randomUUID } from "crypto";
 import { CreateLeadDto } from "./dto/create-lead.dto";
 import { CreateLeadResponseDto, LeadDto } from "./dto/lead.dto";
 import { QueueService } from "../queue/queue.service";
+import { TurnstileService } from "../turnstile/turnstile.service";
 
 @Injectable()
 export class LeadsService {
@@ -18,6 +19,7 @@ export class LeadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly queue: QueueService,
+    private readonly turnstile: TurnstileService,
   ) {}
 
   /**
@@ -33,7 +35,14 @@ export class LeadsService {
   async create(
     dto: CreateLeadDto,
     idempotencyKey?: string,
+    remoteIp?: string,
   ): Promise<CreateLeadResponseDto> {
+    // Validação de Cloudflare Turnstile em produção (quando a secret key está configurada).
+    const turnstileOk = await this.turnstile.validate(dto.turnstileToken, remoteIp);
+    if (!turnstileOk) {
+      throw new ForbiddenException("Turnstile validation failed");
+    }
+
     const bodyHash = this.hashBody(dto);
 
     if (idempotencyKey) {

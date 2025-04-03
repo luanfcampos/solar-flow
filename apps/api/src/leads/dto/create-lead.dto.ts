@@ -39,4 +39,9 @@ export class CreateLeadDto {
   @IsOptional()
   @IsString()
   simulationId?: string;
+
+  /** Token do Cloudflare Turnstile (validado no backend em produção). */
+  @IsOptional()
+  @IsString()
+  turnstileToken?: string;
 }

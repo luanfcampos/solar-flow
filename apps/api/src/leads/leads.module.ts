@@ -11,9 +11,10 @@ import { PrismaModule } from "../prisma/prisma.module";
 import { RateLimiterMiddleware } from "../common/rate-limiter/rate-limiter.middleware";
 import { RateLimiterService } from "../common/rate-limiter/rate-limiter.service";
 import { QueueModule } from "../queue/queue.module";
+import { TurnstileModule } from "../turnstile/turnstile.module";
 
 @Module({
-  imports: [PrismaModule, QueueModule],
+  imports: [PrismaModule, QueueModule, TurnstileModule],
   controllers: [LeadsController],
   providers: [LeadsService, RateLimiterService],
 })

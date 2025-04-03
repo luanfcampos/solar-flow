@@ -117,3 +117,42 @@ export async function downloadProposalFile(id: string, token: string): Promise<B
   }
   return res.blob();
 }
+
+/** Input para criar um lead (pedido de proposta). */
+export interface CreateLeadInput {
+  name: string;
+  email: string;
+  phone: string;
+  consent: boolean;
+  consentVersion: string;
+  turnstileToken?: string;
+}
+
+/** Resposta da criação de lead. */
+export interface CreateLeadResponseDto {
+  lead: {
+    id: string;
+    name: string;
+    email: string;
+    phone: string;
+    consent: boolean;
+    consentAt: string;
+    consentVersion: string;
+    status: string;
+    retentionUntil: string;
+    createdAt: string;
+  };
+  proposal: {
+    id: string;
+    status: string;
+    idempotencyKey: string;
+  };
+}
+
+/** Registra um pedido de proposta com consentimento explícito. */
+export async function createLead(input: CreateLeadInput): Promise<CreateLeadResponseDto> {
+  return request<CreateLeadResponseDto>("/leads", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
