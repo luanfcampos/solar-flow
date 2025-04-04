@@ -7,11 +7,12 @@
 
 import {
   Controller, Get, Param, Query, NotFoundException, Post,
-  Res,
+  Res, UseGuards,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from "@nestjs/swagger";
 import { ProposalsService } from "./proposals.service";
 import type { Response } from "express";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 
 @Controller("proposals")
 @ApiTags("proposals")
@@ -19,14 +20,16 @@ export class ProposalsController {
   constructor(private readonly proposalsService: ProposalsService) {}
 
   @Get(":id/status")
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: "Consulta o status de uma proposta",
     description:
       "Retorna o status da proposta (pending, sent, downloaded, expired) e, " +
-      "se já enviada, o token de download e a expiração do link.",
+      "se já enviada, o token de download e a expiração do link. Requer autenticação.",
   })
   @ApiParam({ name: "id", type: String, description: "UUID da proposta" })
   @ApiResponse({ status: 200, description: "Status da proposta" })
+  @ApiResponse({ status: 401, description: "Não autenticado" })
   @ApiResponse({ status: 404, description: "Proposta não encontrada" })
   async status(@Param("id") id: string) {
     return this.proposalsService.getStatus(id);

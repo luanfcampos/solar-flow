@@ -17,6 +17,9 @@ import { HttpExceptionFilter } from "../common/exceptions/http-exception.filter"
 import request from "supertest";
 import Redis from "ioredis";
 
+const REDIS_URL = process.env["REDIS_URL"] ?? "redis://127.0.0.1:56379";
+import Redis from "ioredis";
+
 describe("Leads (e2e)", () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -59,7 +62,7 @@ describe("Leads (e2e)", () => {
 
     // Reseta contadores de taxa do IP para a suíte ser determinística entre
     // execuções (o Redis mantém os contadores com TTL de 60s).
-    const redis = new Redis("redis://localhost:6379");
+    const redis = new Redis(REDIS_URL);
     const rateKeys = await redis.keys("solarflow:rate_limit:*");
     if (rateKeys.length) {
       await redis.del(...rateKeys);
@@ -178,7 +181,7 @@ describe("Leads (e2e)", () => {
   describe("Rate limit by IP", () => {
     it("should reject requests above the IP limit with 429", async () => {
       // Reseta contadores de taxa do IP para o teste ser determinístico.
-      const redis = new Redis("redis://localhost:6379");
+      const redis = new Redis(REDIS_URL);
       const keys = await redis.keys("solarflow:rate_limit:*");
       if (keys.length) {
         await redis.del(...keys);

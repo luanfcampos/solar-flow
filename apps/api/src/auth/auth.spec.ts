@@ -40,6 +40,9 @@ describe("Auth (e2e)", () => {
 
     prisma = app.get(PrismaService);
     await app.init();
+
+    // Limpa tokens de refresh para isolar os testes de rotação/reuso.
+    await prisma.refreshToken.deleteMany();
   });
 
   afterAll(async () => {
@@ -81,6 +84,9 @@ describe("Auth (e2e)", () => {
     let refreshToken: string;
 
     beforeAll(async () => {
+      // Isola os tokens de refresh para este describe.
+      await prisma.refreshToken.deleteMany();
+
       const loginResponse = await request(app.getHttpServer())
         .post("/v1/auth/login")
         .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
@@ -111,6 +117,9 @@ describe("Auth (e2e)", () => {
     });
 
     it("should return 403 for reused refresh token (family revoked)", async () => {
+      // Isola os tokens para este teste.
+      await prisma.refreshToken.deleteMany();
+
       // Faz login novamente para obter um token fresco.
       const loginResponse = await request(app.getHttpServer())
         .post("/v1/auth/login")
