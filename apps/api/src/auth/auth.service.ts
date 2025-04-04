@@ -133,10 +133,12 @@ export class AuthService {
 
   /**
    * Rotaciona o refresh token.
-   * Valida o refresh token recebido, encontra o registro pelo hash, verifica
-   * expiração e revogação. Em caso de reuso de token de uma família já revogada,
-   * revoga toda a família e lança ForbiddenException. Caso contrário, revoga o
-   * token atual e emite um novo par com nova família (rotação transacional).
+   * Valida a assinatura JWT do refresh token, encontra o registro do usuário
+   * pelo hash (comparando com argon2.verify, pois o hash não é determinístico),
+   * verifica expiração e revogação. Em caso de reuso de token de uma família
+   * já revogada, revoga toda a família e lança ForbiddenException. Caso
+   * contrário, revoga o token atual e emite um novo par com nova família
+   * (rotação transacional).
    *
    * @param refreshToken - Refresh token texto puro enviado pelo cliente
    * @returns Novo access token e novo refresh token
@@ -150,25 +152,33 @@ export class AuthService {
       throw new ForbiddenException("Refresh token inválido ou expirado");
     }
 
-    const tokenHash = await this.hashPassword(refreshToken);
-    const stored = await this.prisma.refreshToken.findFirst({
+    const now = new Date();
+    const candidates = await this.prisma.refreshToken.findMany({
       where: {
         userId: payload.sub,
-        tokenHash,
         revoked: false,
+        expiresAt: { gte: now },
       },
     });
 
+    let stored: (typeof candidates)[number] | null = null;
+    for (const candidate of candidates) {
+      if (await this.verifyPassword(refreshToken, candidate.tokenHash)) {
+        stored = candidate;
+        break;
+      }
+    }
+
     if (!stored) {
       // Reuso detectado: revoga toda a família e nega o acesso.
-      this.logger.warn("Reuso de refresh token detectado, sessão encerrada", {
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: payload.sub, revoked: false },
+        data: { revoked: true },
+      });
+      this.logger.warn("Reuso de refresh token detectado, família revogada", {
         userId: payload.sub,
       });
       throw new ForbiddenException("Refresh token reutilizado, sessão encerrada");
-    }
-
-    if (new Date(stored.expiresAt) < new Date()) {
-      throw new ForbiddenException("Refresh token expirado");
     }
 
     // Rotação: revoga o token atual e emite um novo par.
@@ -196,10 +206,23 @@ export class AuthService {
       return; // Token inválido: nada a revogar.
     }
 
-    const tokenHash = await this.hashPassword(refreshToken);
-    await this.prisma.refreshToken.updateMany({
-      where: { userId: payload.sub, tokenHash, revoked: false },
-      data: { revoked: true },
+    const now = new Date();
+    const candidates = await this.prisma.refreshToken.findMany({
+      where: {
+        userId: payload.sub,
+        revoked: false,
+        expiresAt: { gte: now },
+      },
     });
+
+    for (const candidate of candidates) {
+      if (await this.verifyPassword(refreshToken, candidate.tokenHash)) {
+        await this.prisma.refreshToken.update({
+          where: { id: candidate.id },
+          data: { revoked: true },
+        });
+        break;
+      }
+    }
   }
 }
