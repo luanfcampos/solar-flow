@@ -20,7 +20,8 @@
     "db:studio": "prisma studio"
   },
   "dependencies": {
-    "@prisma/client": "6.4.1"
+    "@prisma/client": "6.4.1",
+    "argon2": "0.41.1"
   },
   "devDependencies": {
     "@types/node": "22.13.5",

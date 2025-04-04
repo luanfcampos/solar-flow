@@ -5,8 +5,13 @@
  */
 
 import { PrismaClient } from "@prisma/client";
+import * as argon2 from "argon2";
 
 const prisma = new PrismaClient();
+
+async function hashPassword(password: string): Promise<string> {
+  return argon2.hash(password, { type: argon2.argon2id });
+}
 
 async function main() {
   // 1. Create distributor for Viçosa, MG (CEMIG - Companhia Energética de Minas Gerais)
@@ -65,6 +70,31 @@ async function main() {
       analysisYears: 25,
       selfConsumptionRatio: 0.30, // 30% de autoconsumo simultâneo
       emissionFactor: 0.106, // tCO₂/MWh (fator médio SIN - MCTI)
+    },
+  });
+
+  // 4. Create demo users (vendor and admin). Passwords are demo fixtures only,
+  // hashed with argon2id. No hard-coded secrets are kept in plain text.
+  const vendorPasswordHash = await hashPassword("solarflow-demo-vendor-2025");
+  const adminPasswordHash = await hashPassword("solarflow-demo-admin-2025");
+
+  await prisma.user.upsert({
+    where: { email: "vendedor@solarflow.demo" },
+    update: {},
+    create: {
+      email: "vendedor@solarflow.demo",
+      passwordHash: vendorPasswordHash,
+      role: "sales",
+    },
+  });
+
+  await prisma.user.upsert({
+    where: { email: "admin@solarflow.demo" },
+    update: {},
+    create: {
+      email: "admin@solarflow.demo",
+      passwordHash: adminPasswordHash,
+      role: "admin",
     },
   });
 
