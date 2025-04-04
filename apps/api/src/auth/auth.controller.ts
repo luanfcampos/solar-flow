@@ -9,14 +9,19 @@ import {
   Post,
   Body,
   Res,
+  Get,
+  UseGuards,
   HttpCode,
+  Req,
 } from "@nestjs/common";
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from "@nestjs/swagger";
-import { Response } from "express";
+import { Response, Request } from "express";
 import { AuthService } from "./auth.service";
 import { LoginDto } from "./dto/login.dto";
 import { RefreshDto } from "./dto/refresh.dto";
 import { AuthResponseDto } from "./dto/auth-response.dto";
+import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { RolesGuard } from "./guards/roles.guard";
 
 const REFRESH_COOKIE = "refresh_token";
 
@@ -94,5 +99,16 @@ export class AuthController {
       httpOnly: true,
       path: "/v1/auth",
     });
+  }
+
+  @Get("me")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiOperation({ summary: "Retorna o usuário autenticado" })
+  @ApiResponse({ status: 200, description: "Dados do usuário logado" })
+  @ApiResponse({ status: 401, description: "Não autenticado" })
+  @ApiResponse({ status: 403, description: "Papel insuficiente" })
+  me(@Req() request: Request & { user?: { sub: string; email: string; role: string } }) {
+    const user = request.user!;
+    return { id: user.sub, email: user.email, role: user.role };
   }
 }

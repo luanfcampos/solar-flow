@@ -163,4 +163,26 @@ describe("Auth (e2e)", () => {
       expect(await argon2.verify(hash, "senha-errada")).toBe(false);
     });
   });
+
+  describe("GET /v1/auth/me", () => {
+    it("should return 401 without access token", async () => {
+      await request(app.getHttpServer()).get("/v1/auth/me").expect(401);
+    });
+
+    it("should return the authenticated user with a valid access token", async () => {
+      const loginResponse = await request(app.getHttpServer())
+        .post("/v1/auth/login")
+        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
+      const accessToken = loginResponse.body.accessToken;
+
+      const response = await request(app.getHttpServer())
+        .get("/v1/auth/me")
+        .set("Authorization", `Bearer ${accessToken}`)
+        .expect(200);
+
+      expect(response.body.id).toBeDefined();
+      expect(response.body.email).toBe("vendedor@solarflow.demo");
+      expect(response.body.role).toBe("sales");
+    });
+  });
 });
