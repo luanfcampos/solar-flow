@@ -7,10 +7,12 @@
 import { Module } from "@nestjs/common";
 import { AdminService } from "./admin.service";
 import { AdminLeadsController } from "./admin-leads.controller";
+import { AssumptionsService } from "./assumptions.service";
+import { AssumptionsController } from "./assumptions.controller";
 
 @Module({
-  providers: [AdminService],
-  controllers: [AdminLeadsController],
-  exports: [AdminService],
+  providers: [AdminService, AssumptionsService],
+  controllers: [AdminLeadsController, AssumptionsController],
+  exports: [AdminService, AssumptionsService],
 })
 export class AdminModule {}
