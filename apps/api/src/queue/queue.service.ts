@@ -154,4 +154,49 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
     await this.proposals.close();
     await this.connection.quit();
   }
+
+  /**
+   * Lista jobs falhados da fila de propostas, sanitizados (sem dados pessoais).
+   * Usado pelo painel administrativo para inspeção e reprocessamento.
+   *
+   * @returns Array de jobs falhados com id, nome, data, erro sanitizado e attempts
+   */
+  async getFailedJobs(): Promise<Array<{
+    id: string;
+    name: string;
+    failedAt: Date;
+    attempts: number;
+    errorMessage?: string;
+    stack?: string;
+  }>> {
+    const failed = await this.proposals.getFailed();
+    return failed.map((job) => ({
+      id: job.id,
+      name: job.name,
+      failedAt: job.failedAt ?? new Date(),
+      attempts: job.attempts,
+      errorMessage: job.errorMessage?.slice(0, 500),
+      stack: job.stacktrace?.slice(0, 1000),
+    }));
+  }
+
+  /**
+   * Reprocessa um job falhado. Move o job de volta para waiting para ser
+   * processado novamente. Somente jobs em estado failed podem ser reenfileirados.
+   *
+   * @param jobId - ID do job falhado
+   * @returns true se o job foi reenfileirado com sucesso
+   */
+  async retryFailedJob(jobId: string): Promise<boolean> {
+    const job = await this.proposals.getJob(jobId);
+    if (!job) {
+      return false;
+    }
+    const state = await job.getState();
+    if (state !== "failed") {
+      return false;
+    }
+    await job.retry();
+    return true;
+  }
 }

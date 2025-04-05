@@ -9,10 +9,13 @@ import { AdminService } from "./admin.service";
 import { AdminLeadsController } from "./admin-leads.controller";
 import { AssumptionsService } from "./assumptions.service";
 import { AssumptionsController } from "./assumptions.controller";
+import { AdminJobsController } from "./admin-jobs.controller";
+import { QueueModule } from "../queue/queue.module";
 
 @Module({
+  imports: [QueueModule],
   providers: [AdminService, AssumptionsService],
-  controllers: [AdminLeadsController, AssumptionsController],
+  controllers: [AdminLeadsController, AssumptionsController, AdminJobsController],
   exports: [AdminService, AssumptionsService],
 })
 export class AdminModule {}
