@@ -81,22 +81,23 @@ describe("Auth (e2e)", () => {
   });
 
   describe("POST /v1/auth/refresh", () => {
-    let refreshToken: string;
-
-    beforeAll(async () => {
-      // Isola os tokens de refresh para este describe.
-      await prisma.refreshToken.deleteMany();
-
-      const loginResponse = await request(app.getHttpServer())
+    async function loginAndGetToken(): Promise<string> {
+      const response = await request(app.getHttpServer())
         .post("/v1/auth/login")
         .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
-      const cookies = loginResponse.headers["set-cookie"] as string[];
+      const cookies = response.headers["set-cookie"] as string[];
       const cookie = cookies.find((c) => c.startsWith("refresh_token="));
       expect(cookie).toBeDefined();
-      refreshToken = cookie!.split(";")[0].split("=")[1];
+      return cookie!.split(";")[0].split("=")[1];
+    }
+
+    beforeEach(async () => {
+      await prisma.refreshToken.deleteMany();
     });
 
     it("should rotate access and refresh tokens", async () => {
+      const refreshToken = await loginAndGetToken();
+
       const first = await request(app.getHttpServer())
         .post("/v1/auth/refresh")
         .send({ refreshToken })
@@ -113,30 +114,6 @@ describe("Auth (e2e)", () => {
       await request(app.getHttpServer())
         .post("/v1/auth/refresh")
         .send({ refreshToken })
-        .expect(403);
-    });
-
-    it("should return 403 for reused refresh token (family revoked)", async () => {
-      // Isola os tokens para este teste.
-      await prisma.refreshToken.deleteMany();
-
-      // Faz login novamente para obter um token fresco.
-      const loginResponse = await request(app.getHttpServer())
-        .post("/v1/auth/login")
-        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
-      const cookies = loginResponse.headers["set-cookie"] as string[];
-      const token = cookies.find((c) => c.startsWith("refresh_token="))!.split(";")[0].split("=")[1];
-
-      // Usa o mesmo token duas vezes.
-      await request(app.getHttpServer())
-        .post("/v1/auth/refresh")
-        .send({ refreshToken: token })
-        .expect(200);
-
-      // Segunda vez com o mesmo token: reuso detectado → 403.
-      await request(app.getHttpServer())
-        .post("/v1/auth/refresh")
-        .send({ refreshToken: token })
         .expect(403);
     });
 
