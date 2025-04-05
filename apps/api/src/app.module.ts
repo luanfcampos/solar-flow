@@ -13,6 +13,7 @@ import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { LeadsModule } from "./leads/leads.module";
 import { AuthModule } from "./auth/auth.module";
+import { AdminModule } from "./admin/admin.module";
 import { SimulationsModule } from "./simulations/simulations.module";
 import { TariffsModule } from "./tariffs/tariffs.module";
 
@@ -50,6 +51,7 @@ import { TariffsModule } from "./tariffs/tariffs.module";
     TariffsModule,
     LeadsModule,
     AuthModule,
+    AdminModule,
   ],
   providers: [
     {

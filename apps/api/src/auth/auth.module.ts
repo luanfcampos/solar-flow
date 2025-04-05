@@ -15,6 +15,7 @@ import { AuthController } from "./auth.controller";
     ConfigModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
+      global: true,
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>("jwtSecret") ?? "",
         signOptions: {
