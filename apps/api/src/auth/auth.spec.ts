@@ -81,16 +81,6 @@ describe("Auth (e2e)", () => {
   });
 
   describe("POST /v1/auth/refresh", () => {
-    async function loginAndGetToken(): Promise<string> {
-      const response = await request(app.getHttpServer())
-        .post("/v1/auth/login")
-        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
-      const cookies = response.headers["set-cookie"] as string[];
-      const cookie = cookies.find((c) => c.startsWith("refresh_token="));
-      expect(cookie).toBeDefined();
-      return cookie!.split(";")[0].split("=")[1];
-    }
-
     it("should return 403 for invalid refresh token", async () => {
       await request(app.getHttpServer())
         .post("/v1/auth/refresh")
