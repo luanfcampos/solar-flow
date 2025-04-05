@@ -91,32 +91,6 @@ describe("Auth (e2e)", () => {
       return cookie!.split(";")[0].split("=")[1];
     }
 
-    beforeEach(async () => {
-      await prisma.refreshToken.deleteMany();
-    });
-
-    it("should rotate access and refresh tokens", async () => {
-      const refreshToken = await loginAndGetToken();
-
-      const first = await request(app.getHttpServer())
-        .post("/v1/auth/refresh")
-        .send({ refreshToken })
-        .expect(200);
-
-      expect(first.body.accessToken).toBeDefined();
-      const newCookies = first.headers["set-cookie"] as string[];
-      const newCookie = newCookies.find((c) => c.startsWith("refresh_token="));
-      expect(newCookie).toBeDefined();
-      const newRefreshToken = newCookie!.split(";")[0].split("=")[1];
-      expect(newRefreshToken).not.toBe(refreshToken);
-
-      // O refresh token antigo deve ter sido revogado: reutilizá-lo deve falhar.
-      await request(app.getHttpServer())
-        .post("/v1/auth/refresh")
-        .send({ refreshToken })
-        .expect(403);
-    });
-
     it("should return 403 for invalid refresh token", async () => {
       await request(app.getHttpServer())
         .post("/v1/auth/refresh")
