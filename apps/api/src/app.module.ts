@@ -14,6 +14,7 @@ import { PrismaModule } from "./prisma/prisma.module";
 import { LeadsModule } from "./leads/leads.module";
 import { AuthModule } from "./auth/auth.module";
 import { AdminModule } from "./admin/admin.module";
+import { AuditModule } from "./admin/audit.module";
 import { SimulationsModule } from "./simulations/simulations.module";
 import { TariffsModule } from "./tariffs/tariffs.module";
 
@@ -52,6 +53,7 @@ import { TariffsModule } from "./tariffs/tariffs.module";
     LeadsModule,
     AuthModule,
     AdminModule,
+    AuditModule,
   ],
   providers: [
     {

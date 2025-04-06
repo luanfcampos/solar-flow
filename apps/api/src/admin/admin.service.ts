@@ -8,10 +8,14 @@ import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { ListLeadsQueryDto } from "./dto/list-leads-query.dto";
 import { UpdateLeadStatusDto } from "./dto/update-lead-status.dto";
+import { AuditService } from "./audit.service";
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * Lista leads com busca por texto, filtro de status e paginação.
@@ -139,6 +143,13 @@ export class AdminService {
 
     const removed = await this.prisma.lead.deleteMany({
       where: { id: { in: expiredLeadIds } },
+    });
+
+    this.audit.logEvent({
+      type: "lead_expired",
+      actorRole: "admin",
+      targetType: "lead",
+      summary: `${removed.count} leads expirados removidos por retenção (${new Date().toISOString()})`,
     });
 
     return { removedLeads: removed.count };

@@ -7,10 +7,14 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PublishAssumptionDto } from "./dto/publish-assumption.dto";
+import { AuditService } from "./audit.service";
 
 @Injectable()
 export class AssumptionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * Lista todas as versões de premissas (mais recente primeiro).
@@ -141,6 +145,13 @@ export class AssumptionsService {
     ]);
 
     const newAssumption = result[1];
+    this.audit.logEvent({
+      type: "assumption_published",
+      actorRole: "admin",
+      targetType: "assumption",
+      targetId: newAssumption.id,
+      summary: `Nova versão de premissas publicada: ${newAssumption.version}`,
+    });
     return {
       id: newAssumption.id,
       version: newAssumption.version,
