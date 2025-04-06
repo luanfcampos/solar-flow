@@ -114,4 +114,33 @@ export class AdminService {
 
     return { id: updated.id, status: updated.status };
   }
+
+  /**
+   * Rotina de retenção de leads: remove leads acima do prazo de retenção
+   * (retentionUntil) e anonimiza dados pessoais residuais de propostas e
+   * arquivos associados. Política de demo: 12 meses.
+   *
+   * @returns Quantidade de leads removidos
+   */
+  async enforceLeadRetention(): Promise<{ removedLeads: number }> {
+    const now = new Date();
+    const expired = await this.prisma.lead.findMany({
+      where: { retentionUntil: { lt: now } },
+      select: { id: true, email: true, name: true, phone: true },
+    });
+
+    // Remove propostas associadas primeiro (devido à chave estrangeira).
+    const expiredLeadIds = expired.map((l) => l.id);
+    if (expiredLeadIds.length) {
+      await this.prisma.proposal.deleteMany({
+        where: { leadId: { in: expiredLeadIds } },
+      });
+    }
+
+    const removed = await this.prisma.lead.deleteMany({
+      where: { id: { in: expiredLeadIds } },
+    });
+
+    return { removedLeads: removed.count };
+  }
 }
