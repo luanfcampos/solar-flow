@@ -12,9 +12,10 @@ import { AssumptionsController } from "./assumptions.controller";
 import { AdminJobsController } from "./admin-jobs.controller";
 import { AdminRetentionController } from "./admin-retention.controller";
 import { QueueModule } from "../queue/queue.module";
+import { AuditModule } from "./audit.module";
 
 @Module({
-  imports: [QueueModule],
+  imports: [QueueModule, AuditModule],
   providers: [AdminService, AssumptionsService],
   controllers: [
     AdminLeadsController,
