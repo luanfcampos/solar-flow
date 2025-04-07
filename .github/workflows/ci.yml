@@ -95,6 +95,9 @@ jobs:
       - name: Apply migrations
         run: pnpm --filter @solar-flow/database exec prisma migrate deploy
 
+      - name: Seed demo data
+        run: pnpm --filter @solar-flow/database exec prisma db seed
+
       - name: Run tests
         run: pnpm test:ci
 
