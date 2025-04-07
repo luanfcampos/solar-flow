@@ -14,7 +14,8 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient();
   await prisma.$connect();
 
-  const connection = new Redis(redisUrl);
+  // Exigência do BullMQ para conexões de worker, que usam comandos bloqueantes.
+  const connection = new Redis(redisUrl, { maxRetriesPerRequest: null });
   await connection.ping();
 
   const worker = runProcessor(connection, prisma);

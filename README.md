@@ -77,8 +77,7 @@ pnpm start:dev
 # Worker
 cd apps/worker
 cp ../../.env.example .env
-set -a; . ./.env; set +a
-pnpm start
+pnpm start:dev
 ```
 
 ```bash

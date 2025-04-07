@@ -23,11 +23,11 @@ interface ProposalJobPayload {
 
 /**
  * Opções padrão dos jobs de proposta: 6 tentativas totais (1 inicial +
- * até 5 novas) com backoff exponencial crescente. Falhas são mantidas
- * (removeOnFail = 0) para auditoria e reprocessamento.
+ * até 5 novas) com backoff exponencial crescente. Jobs falhos são mantidos
+ * para auditoria e reprocessamento.
  */
 const PROPOSAL_JOB_OPTIONS = {
-  removeOnFail: 0,
+  removeOnFail: false,
   removeOnComplete: 1000,
   attempts: 6,
   backoff: { type: "exponential", delay: 1000 },
