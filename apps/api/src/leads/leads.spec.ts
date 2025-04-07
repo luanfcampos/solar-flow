@@ -178,6 +178,34 @@ describe("Leads (e2e)", () => {
     });
   });
 
+  describe("Vínculo com a simulação", () => {
+    it("allows status by proposal token and protects the resend route", async () => {
+      const redis = new Redis(REDIS_URL);
+      const keys = await redis.keys("solarflow:rate_limit:*");
+      if (keys.length) await redis.del(...keys);
+      await redis.quit();
+
+      const response = await request(app.getHttpServer())
+        .post("/v1/leads")
+        .send(baseLead)
+        .expect(201);
+      track(response);
+      const id = response.body.proposal.id as string;
+      const token = `status-token-${Date.now()}`;
+      await prisma.proposal.update({
+        where: { id },
+        data: { status: "sent", downloadToken: token, expiresAt: new Date(Date.now() + 60_000) },
+      });
+
+      await request(app.getHttpServer()).get(`/v1/proposals/${id}/status?token=${token}`).expect(200);
+      await request(app.getHttpServer()).get(`/v1/proposals/${id}/status?token=errado`).expect(401);
+      await request(app.getHttpServer()).post(`/v1/proposals/${id}/send-email`).expect(401);
+
+      await prisma.proposal.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 1) } });
+      await request(app.getHttpServer()).get(`/v1/proposals/${id}/status?token=${token}`).expect(401);
+    });
+  });
+
   describe("Rate limit by IP", () => {
     it("should reject requests above the IP limit with 429", async () => {
       // Reseta contadores de taxa do IP para o teste ser determinístico.

@@ -8,6 +8,7 @@ export interface AppConfig {
   port: number;
   nodeEnv: string;
   apiUrl: string;
+  webUrl: string;
   databaseUrl: string;
   redisUrl: string;
   jwtSecret: string;
@@ -40,6 +41,7 @@ export const configuration = (): AppConfig => {
     port: parseInt(env("PORT", "3333") ?? "3333", 10),
     nodeEnv: env("NODE_ENV", "development") ?? "development",
     apiUrl: env("API_URL", "http://localhost:3333") ?? "http://localhost:3333",
+    webUrl: env("WEB_URL", "http://localhost:3000") ?? "http://localhost:3000",
     databaseUrl: env("DATABASE_URL") ?? "",
     redisUrl: env("REDIS_URL", "redis://localhost:6379") ?? "redis://localhost:6379",
     jwtSecret: env("JWT_SECRET", "change-me-in-production") ?? "change-me-in-production",

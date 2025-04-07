@@ -12,6 +12,7 @@ export const validationSchema = Joi.object({
     .valid("development", "production", "test")
     .default("development"),
   API_URL: Joi.string().uri().default("http://localhost:3333"),
+  WEB_URL: Joi.string().uri().default("http://localhost:3000"),
   DATABASE_URL: Joi.string().uri().required(),
   REDIS_URL: Joi.string().uri().default("redis://localhost:6379"),
   JWT_SECRET: Joi.string().min(32).required(),

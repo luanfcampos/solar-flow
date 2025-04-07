@@ -101,8 +101,9 @@ export interface ProposalStatusDto {
 }
 
 /** Consulta o status de uma proposta por ID. */
-export async function getProposalStatus(id: string): Promise<ProposalStatusDto> {
-  return request<ProposalStatusDto>(`/proposals/${encodeURIComponent(id)}/status`);
+export async function getProposalStatus(id: string, token?: string): Promise<ProposalStatusDto> {
+  const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+  return request<ProposalStatusDto>(`/proposals/${encodeURIComponent(id)}/status${qs}`);
 }
 
 /** Faz o download do PDF privado de uma proposta. */

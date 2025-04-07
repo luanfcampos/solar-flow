@@ -21,7 +21,7 @@ interface ProposalPageProps {
 
 export default function ProposalPage({
   params,
-  searchParams: _searchParams,
+  searchParams,
 }: ProposalPageProps) {
   const [status, setStatus] = useState<ProposalStatusDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,7 +32,7 @@ export default function ProposalPage({
     setLoading(true);
     setError(null);
     try {
-      const data = await getProposalStatus(params.id);
+      const data = await getProposalStatus(params.id, searchParams.token);
       setStatus(data);
     } catch (err) {
       setError(
@@ -41,7 +41,7 @@ export default function ProposalPage({
     } finally {
       setLoading(false);
     }
-  }, [params.id]);
+  }, [params.id, searchParams.token]);
 
   useEffect(() => {
     void fetchStatus();

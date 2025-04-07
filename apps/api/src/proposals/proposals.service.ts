@@ -147,12 +147,12 @@ export class ProposalsService {
       throw new ForbiddenException("Proposal has no download link yet");
     }
 
-    const apiUrl = this.configService.get<string>("apiUrl") ?? "http://localhost:3333";
-    const proposalLink = `${apiUrl}/proposals/${id}?token=${encodeURIComponent(proposal.downloadToken)}`;
+    const webUrl = this.configService.get<string>("webUrl") ?? "http://localhost:3000";
+    const proposalLink = `${webUrl}/proposta/${id}?token=${encodeURIComponent(proposal.downloadToken)}`;
 
     await this.mail.sendProposalLink(proposal.lead.email, proposalLink);
 
-    this.logger.log("Proposal email sent", { proposalId: id, to: proposal.lead.email });
+    this.logger.log("Proposal email sent", { proposalId: id });
 
     return { messageId: "demo" };
   }

@@ -28,7 +28,6 @@ export class MailService {
     const { messageId } = await this.mail.sendProposalLink(to, proposalLink);
     this.logger.log("Proposal link email queued (demo outbox)", {
       messageId,
-      to,
     });
   }
 }

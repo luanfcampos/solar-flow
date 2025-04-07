@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiResponse, ApiParam, ApiQuery } from "@nestjs/
 import { ProposalsService } from "./proposals.service";
 import type { Response } from "express";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { ProposalAccessGuard } from "./proposal-access.guard";
 
 @Controller("proposals")
 @ApiTags("proposals")
@@ -20,12 +21,13 @@ export class ProposalsController {
   constructor(private readonly proposalsService: ProposalsService) {}
 
   @Get(":id/status")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(ProposalAccessGuard)
   @ApiOperation({
     summary: "Consulta o status de uma proposta",
     description:
       "Retorna o status da proposta (pending, sent, downloaded, expired) e, " +
-      "se já enviada, o token de download e a expiração do link. Requer autenticação.",
+      "se já enviada, o token de download e a expiração do link. " +
+      "Requer autenticação ou o token opaco da proposta.",
   })
   @ApiParam({ name: "id", type: String, description: "UUID da proposta" })
   @ApiResponse({ status: 200, description: "Status da proposta" })
@@ -59,6 +61,7 @@ export class ProposalsController {
   }
 
   @Post(":id/send-email")
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: "Reenvia o link da proposta por e-mail",
     description:
