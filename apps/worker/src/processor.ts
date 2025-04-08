@@ -1,7 +1,8 @@
 /**
  * Processador de jobs da fila de propostas (worker executável separado).
  * Consome a fila BullMQ, renderiza o PDF da proposta, armazena-o de forma
- * privada e marca a proposta como enviada, sem duplicar PDFs.
+ * privada, marca a proposta como pronta e envia o link por e-mail, sem duplicar
+ * PDFs nem reenviar mensagens.
  */
 
 import { Worker } from "bullmq";
@@ -12,6 +13,8 @@ import { createStorageAdapter } from "./storage/storage.factory.js";
 import { renderProposalPDF } from "./pdf/proposal-document.js";
 import type { ProposalPDFData } from "./pdf/types.js";
 import type { StoragePort } from "./storage/storage.port.js";
+import { createMailAdapter } from "./mail/mail.factory.js";
+import { MailUncertainError, type MailPort } from "./mail/mail.port.js";
 
 const PROPOSALS_QUEUE = "proposals";
 const SEND_PROPOSAL_JOB = "send-proposal";
@@ -157,11 +160,44 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
 }
 
 /**
+ * Envia o link uma única vez. "sending" e "uncertain" não são reenviados
+ * automaticamente; só uma falha confirmada volta para "pending".
+ */
+async function deliverEmail(
+  ctx: { prisma: PrismaClient; mail: MailPort },
+  proposal: { id: string; to: string; token: string },
+): Promise<void> {
+  const where = { id: proposal.id };
+  const claimed = await ctx.prisma.proposal.updateMany({
+    where: { ...where, emailStatus: "pending" },
+    data: { emailStatus: "sending" },
+  });
+  if (claimed.count === 0) {
+    return;
+  }
+
+  const webUrl = process.env["WEB_URL"] ?? "http://localhost:3000";
+  const link = `${webUrl}/proposta/${proposal.id}?token=${encodeURIComponent(proposal.token)}`;
+  try {
+    await ctx.mail.sendProposalLink(proposal.to, link);
+  } catch (err) {
+    if (err instanceof MailUncertainError) {
+      await ctx.prisma.proposal.update({ where, data: { emailStatus: "uncertain" } });
+      console.warn("Envio de e-mail com resultado incerto", { proposalId: proposal.id });
+      return;
+    }
+    await ctx.prisma.proposal.update({ where, data: { emailStatus: "pending" } });
+    throw err;
+  }
+  await ctx.prisma.proposal.update({ where, data: { emailStatus: "sent" } });
+}
+
+/**
  * Processa um job de envio de proposta. Extraído para ser testável com doubles
- * de Prisma e armazenamento.
+ * de Prisma, armazenamento e e-mail.
  */
 export async function processSendProposalJob(
-  ctx: { prisma: PrismaClient; storage: StoragePort },
+  ctx: { prisma: PrismaClient; storage: StoragePort; mail: MailPort },
   job: { data: SendProposalPayload },
 ): Promise<void> {
   if (!job.data?.proposalId) {
@@ -182,31 +218,36 @@ export async function processSendProposalJob(
     throw new Error(`Proposal ${proposalId} not found`);
   }
 
-  // Já processado: não duplica o PDF (idem-potência do processamento).
-  if (proposal.status === "sent") {
-    return;
+  let token = proposal.downloadToken;
+
+  // Já gerado: não duplica o PDF (idempotência do processamento).
+  if (proposal.status === "pending") {
+    // A validade é definida antes da renderização para constar no próprio PDF.
+    token = randomUUID();
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const data = buildPDFData({ ...(proposal as unknown as ProposalShape), expiresAt });
+    const buffer = await renderProposalPDF(data);
+
+    await ctx.storage.upload(`proposals/${proposal.id}.pdf`, buffer, "application/pdf");
+
+    await ctx.prisma.proposal.update({
+      where: { id: proposal.id },
+      data: {
+        status: "sent",
+        downloadToken: token,
+        expiresAt,
+      },
+    });
   }
 
-  // A validade é definida antes da renderização para constar no próprio PDF.
-  const downloadToken = randomUUID();
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const data = buildPDFData({ ...(proposal as unknown as ProposalShape), expiresAt });
-  const buffer = await renderProposalPDF(data);
-
-  await ctx.storage.upload(`proposals/${proposal.id}.pdf`, buffer, "application/pdf");
-
-  await ctx.prisma.proposal.update({
-    where: { id: proposal.id },
-    data: {
-      status: "sent",
-      downloadToken,
-      expiresAt,
-    },
-  });
+  if (token) {
+    await deliverEmail(ctx, { id: proposal.id, to: proposal.lead.email, token });
+  }
 }
 
 export function runProcessor(connection: Redis, prisma: PrismaClient): Worker {
   const storage = createStorageAdapter();
+  const mail = createMailAdapter();
 
   const worker = new Worker<SendProposalPayload>(
     PROPOSALS_QUEUE,
@@ -214,7 +255,7 @@ export function runProcessor(connection: Redis, prisma: PrismaClient): Worker {
       if (job.name !== SEND_PROPOSAL_JOB) {
         return;
       }
-      await processSendProposalJob({ prisma, storage }, job);
+      await processSendProposalJob({ prisma, storage, mail }, job);
     },
     { connection },
   );

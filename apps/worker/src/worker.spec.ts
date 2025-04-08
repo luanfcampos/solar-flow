@@ -9,6 +9,7 @@ import { buildPDFData } from "./processor.js";
 import { processSendProposalJob } from "./processor.js";
 import type { ProposalPDFData } from "./pdf/types.js";
 import type { StoragePort } from "./storage/storage.port.js";
+import { MailUncertainError, type MailPort } from "./mail/mail.port.js";
 import type { PrismaClient } from "@prisma/client";
 import { gunzipSync } from "zlib";
 
@@ -125,6 +126,8 @@ describe("buildPDFData", () => {
   });
 });
 
+const mail: MailPort = { sendProposalLink: async () => {} };
+
 describe("processSendProposalJob", () => {
   it("deve gerar o PDF uma vez e não duplicar no reprocessamento", async () => {
     const uploads: Array<{ key: string; buffer: Buffer }> = [];
@@ -151,6 +154,7 @@ describe("processSendProposalJob", () => {
             simulation: null,
           };
         },
+        updateMany: async () => ({ count: 0 }),
         update: async (args: { where: { id: string }; data: unknown }) => {
           updates.push({ id: args.where.id, data: args.data });
           if (args.where.id === "proposal-001") {
@@ -170,7 +174,7 @@ describe("processSendProposalJob", () => {
     } as unknown as StoragePort;
 
     await processSendProposalJob(
-      { prisma, storage },
+      { prisma, storage, mail },
       { data: { proposalId: "proposal-001", leadId: "lead-001" } },
     );
     expect(uploads.length).toBe(1);
@@ -179,7 +183,7 @@ describe("processSendProposalJob", () => {
     expect((updates[0].data as { status?: string }).status).toBe("sent");
 
     await processSendProposalJob(
-      { prisma, storage },
+      { prisma, storage, mail },
       { data: { proposalId: "proposal-001", leadId: "lead-001" } },
     );
     expect(uploads.length).toBe(1);
@@ -198,7 +202,7 @@ describe("processSendProposalJob", () => {
     } as unknown as StoragePort;
 
     await expect(
-      processSendProposalJob({ prisma, storage }, { data: { proposalId: "inexistente", leadId: "lead-001" } }),
+      processSendProposalJob({ prisma, storage, mail }, { data: { proposalId: "inexistente", leadId: "lead-001" } }),
     ).rejects.toThrow(/not found/);
   });
 
@@ -233,7 +237,7 @@ describe("processSendProposalJob", () => {
     } as unknown as StoragePort;
 
     await expect(
-      processSendProposalJob({ prisma, storage }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
+      processSendProposalJob({ prisma, storage, mail }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
     ).rejects.toThrow(/storage unavailable/);
   });
 
@@ -260,6 +264,7 @@ describe("processSendProposalJob", () => {
             simulation: null,
           };
         },
+        updateMany: async () => ({ count: 0 }),
         update: async () => {
           updateAttempts++;
           if (updateAttempts === 1) {
@@ -280,7 +285,7 @@ describe("processSendProposalJob", () => {
 
     // Primeira tentativa: upload ocorre, gravação falha → envio incerto.
     await expect(
-      processSendProposalJob({ prisma, storage }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
+      processSendProposalJob({ prisma, storage, mail }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
     ).rejects.toThrow(/database write failed/);
 
     expect(updateAttempts).toBe(1);
@@ -288,10 +293,82 @@ describe("processSendProposalJob", () => {
 
     // Retry: como o status ainda é "pending", o job tenta novamente e desta vez grava.
     await processSendProposalJob(
-      { prisma, storage },
+      { prisma, storage, mail },
       { data: { proposalId: "proposal-001", leadId: "lead-001" } },
     );
     expect(updateAttempts).toBe(2);
     expect(findStatus).toBe("sent");
+  });
+});
+
+describe("entrega do e-mail", () => {
+  function setup() {
+    const row = {
+      id: "proposal-001",
+      status: "pending",
+      emailStatus: "pending",
+      downloadToken: null as string | null,
+      expiresAt: null as Date | null,
+      lead: { name: "Maria", email: "maria@exemplo.com.br", phone: "0", consentVersion: "v1.0.0" },
+      simulation: null,
+    };
+    const prisma = {
+      proposal: {
+        findUnique: async () => ({ ...row }),
+        update: async ({ data }: { data: object }) => Object.assign(row, data),
+        updateMany: async ({ where, data }: { where: { emailStatus: string }; data: object }) => {
+          if (row.emailStatus !== where.emailStatus) return { count: 0 };
+          Object.assign(row, data);
+          return { count: 1 };
+        },
+      },
+    } as unknown as PrismaClient;
+    let uploads = 0;
+    const storage = {
+      upload: async () => {
+        uploads++;
+        return { key: "", path: "" };
+      },
+    } as unknown as StoragePort;
+    const run = (mailPort: MailPort) =>
+      processSendProposalJob(
+        { prisma, storage, mail: mailPort },
+        { data: { proposalId: "proposal-001", leadId: "lead-001" } },
+      );
+    return { row, run, uploads: () => uploads };
+  }
+
+  it("reenvia após falha confirmada sem gerar outro PDF", async () => {
+    const { row, run, uploads } = setup();
+    await expect(
+      run({ sendProposalLink: async () => Promise.reject(new Error("rejected")) }),
+    ).rejects.toThrow("rejected");
+    expect(row.emailStatus).toBe("pending");
+
+    const links: string[] = [];
+    const ok: MailPort = { sendProposalLink: async (_to, link) => void links.push(link) };
+    await run(ok);
+    await run(ok);
+
+    expect(links).toHaveLength(1);
+    expect(links[0]).toContain(`/proposta/proposal-001?token=${row.downloadToken}`);
+    expect(row.emailStatus).toBe("sent");
+    expect(uploads()).toBe(1);
+  });
+
+  it("não reenvia quando o resultado do envio é incerto", async () => {
+    const { row, run } = setup();
+    let calls = 0;
+    const uncertain: MailPort = {
+      sendProposalLink: async () => {
+        calls++;
+        throw new MailUncertainError("no answer");
+      },
+    };
+    await run(uncertain);
+    await run(uncertain);
+
+    expect(calls).toBe(1);
+    expect(row.emailStatus).toBe("uncertain");
   });
 });

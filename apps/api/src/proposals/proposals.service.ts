@@ -149,6 +149,7 @@ export class ProposalsService {
 
     await this.mail.sendProposalLink(proposal.lead.email, proposalLink);
 
+    await this.prisma.proposal.update({ where: { id }, data: { emailStatus: "sent" } });
     this.logger.log("Proposal email sent", { proposalId: id });
 
     return { messageId: "demo" };
