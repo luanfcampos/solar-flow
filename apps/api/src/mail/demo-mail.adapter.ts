@@ -7,8 +7,9 @@
 import { appendFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { MailPort } from "./mail.port";
+import { privateDir } from "../common/private-dir";
 
-const OUTBOX_DIR = join(process.cwd(), "private", "outbox");
+const OUTBOX_DIR = join(privateDir(), "outbox");
 
 function ensureOutboxDir(): void {
   mkdirSync(OUTBOX_DIR, { recursive: true });

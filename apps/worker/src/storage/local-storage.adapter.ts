@@ -8,9 +8,10 @@
 import type { StoragePort } from "./storage.port.js";
 import { dirname, join } from "path";
 import { mkdirSync, writeFileSync } from "fs";
+import { privateDir } from "../private-dir.js";
 
 function defaultDir(): string {
-  return process.env["STORAGE_PRIVATE_DIR"] ?? join(process.cwd(), "private", "proposals");
+  return privateDir();
 }
 
 function pdfKey(key: string): string {

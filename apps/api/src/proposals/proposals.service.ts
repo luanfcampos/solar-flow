@@ -11,12 +11,9 @@ import { MailService } from "../mail/mail.service";
 import { ConfigService } from "@nestjs/config";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+import { privateDir } from "../common/private-dir";
 
 const DOWNLOAD_VALID_FOR_MS = 7 * 24 * 60 * 60 * 1000;
-
-function proposalsDir(): string {
-  return process.env["STORAGE_PRIVATE_DIR"] ?? join(process.cwd(), "private", "proposals");
-}
 
 @Injectable()
 export class ProposalsService {
@@ -169,7 +166,7 @@ export class ProposalsService {
   async getProposalFile(id: string, token: string): Promise<{ buffer: Buffer; fileName: string }> {
     await this.authorizeDownload(id, token);
 
-    const filePath = join(proposalsDir(), `${id}.pdf`);
+    const filePath = join(privateDir(), "proposals", `${id}.pdf`);
     if (!existsSync(filePath)) {
       throw new NotFoundException("Proposal PDF file not found");
     }
