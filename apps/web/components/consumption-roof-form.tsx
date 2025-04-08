@@ -43,16 +43,19 @@ export interface ConsumptionRoofInput {
 interface ConsumptionRoofFormProps {
   /** Valores iniciais do formulário (opcional, vindo do rascunho). */
   defaultValues?: Partial<ConsumptionRoofInput>;
-  /** Disparado quando o formulário é alterado e válido. */
-  onChange?: (input: ConsumptionRoofInput) => void;
-  /** Rótulo do botão de avançar. */
+  /** Disparado ao enviar um formulário válido. */
+  onSubmit?: (input: ConsumptionRoofInput) => void;
+  /** Rótulo do botão de envio. */
   submitLabel?: string;
+  /** Envio em andamento. */
+  submitting?: boolean;
 }
 
 export function ConsumptionRoofForm({
   defaultValues,
-  onChange,
+  onSubmit,
   submitLabel = "Próximo",
+  submitting = false,
 }: ConsumptionRoofFormProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [monthlyConsumption, setMonthlyConsumption] = useState<string>(
@@ -126,7 +129,7 @@ export function ConsumptionRoofForm({
       },
     };
 
-    onChange?.(input);
+    onSubmit?.(input);
   }, [
     monthlyConsumption,
     monthlyValues,
@@ -136,7 +139,7 @@ export function ConsumptionRoofForm({
     availableArea,
     hasSingleValue,
     hasArrayValue,
-    onChange,
+    onSubmit,
   ]);
 
   const errors: Record<string, string> = {};
@@ -320,12 +323,11 @@ export function ConsumptionRoofForm({
 
           <div className="mt-4 flex justify-end">
             <button
-              type="button"
-              disabled={!isFormValid}
-              onClick={handleSubmit}
+              type="submit"
+              disabled={!isFormValid || submitting}
               className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
-              {submitLabel}
+              {submitting ? "Enviando..." : submitLabel}
             </button>
           </div>
         </fieldset>

@@ -50,6 +50,9 @@ export default function SimulacaoPage() {
     distributor: null,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  /** Só grava o rascunho depois de ler o anterior, para não sobrescrevê-lo. */
+  const [hydrated, setHydrated] = useState(false);
   const router = useRouter();
 
   const handleLatitudeChange = useCallback((value: string) => {
@@ -69,6 +72,7 @@ export default function SimulacaoPage() {
   /** Restaura o rascunho ao montar a página. */
   useEffect(() => {
     const saved = loadDraft();
+    setHydrated(true);
     if (!saved) {
       return;
     }
@@ -88,11 +92,16 @@ export default function SimulacaoPage() {
         consumptionRoof: consumptionRoof as ConsumptionRoofInput,
       }));
     }
-    setStep("consumption");
+    if (uf && distributor) {
+      setStep("consumption");
+    }
   }, []);
 
   /** Salva o rascunho sempre que o formulário mudar. */
   useEffect(() => {
+    if (!hydrated) {
+      return;
+    }
     const draft: Omit<SimulationDraft, "updatedAt"> = {
       cep: form.cep || undefined,
       uf: form.uf || undefined,
@@ -102,38 +111,43 @@ export default function SimulacaoPage() {
       consumptionRoof: form.consumptionRoof,
     };
     saveDraft(draft);
-  }, [form]);
+  }, [form, hydrated]);
 
-  const handleFinishSimulation = useCallback(async () => {
-    if (!form.consumptionRoof || !form.distributor) {
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const input = {
-        cep: form.cep || undefined,
-        latitude: form.latitude,
-        longitude: form.longitude,
-        distributorId: form.distributor.id,
-        connectionType: form.consumptionRoof.connectionType,
-        monthlyConsumption: form.consumptionRoof.monthlyConsumption,
-        monthlyConsumptionValues: form.consumptionRoof.monthlyConsumptionValues,
-        roof: {
-          azimuth: form.consumptionRoof.roof.azimuth,
-          tilt: form.consumptionRoof.roof.tilt,
-          availableArea: form.consumptionRoof.roof.availableArea,
-        },
-      };
-      const result = await createSimulation(input);
-      void router.push(`/resultado/${result.publicId}`);
-    } catch {
-      setSubmitting(false);
-      // Erro tratado pelo componente de erro da API; aqui apenas reinicia o botão.
-    }
-  }, [form, router]);
+  const handleFinishSimulation = useCallback(
+    async (consumptionRoof: ConsumptionRoofInput) => {
+      setForm((prev) => ({ ...prev, consumptionRoof }));
+      if (!form.distributor) {
+        return;
+      }
+      setSubmitting(true);
+      setSubmitError(null);
+      try {
+        const result = await createSimulation({
+          cep: form.cep || undefined,
+          latitude: form.latitude,
+          longitude: form.longitude,
+          distributorId: form.distributor.id,
+          connectionType: consumptionRoof.connectionType,
+          monthlyConsumption: consumptionRoof.monthlyConsumption,
+          monthlyConsumptionValues: consumptionRoof.monthlyConsumptionValues,
+          roof: consumptionRoof.roof,
+        });
+        router.push(`/resultado/${result.publicId}`);
+      } catch {
+        setSubmitting(false);
+        setSubmitError("Não foi possível concluir a simulação. Revise os dados e tente novamente.");
+      }
+    },
+    [form, router],
+  );
 
   const handleAddressFound = useCallback((address: ViaCepAddress) => {
-    setForm((prev) => ({ ...prev, uf: address.uf, cep: address.cep }));
+    setForm((prev) => ({
+      ...prev,
+      uf: address.uf,
+      cep: address.cep,
+      distributor: prev.distributor?.uf === address.uf ? prev.distributor : null,
+    }));
   }, []);
 
   const handleDistributorChange = useCallback(
@@ -142,10 +156,6 @@ export default function SimulacaoPage() {
     },
     [],
   );
-
-  const handleConsumptionRoofChange = useCallback((input: ConsumptionRoofInput) => {
-    setForm((prev) => ({ ...prev, consumptionRoof: input }));
-  }, []);
 
   const goToLocation = useCallback(() => {
     setStep("location");
@@ -229,11 +239,11 @@ export default function SimulacaoPage() {
         </section>
       )}
 
-      {step === "location" && form.distributor && (
+      {step === "location" && (
         <section className="border rounded-lg p-4 bg-slate-50">
           <h2 className="text-sm font-bold mb-3">2. Distribuidora</h2>
           <p className="text-sm text-slate-600 mb-2">
-            UF identificada:{form.uf ? ` <strong>{form.uf}</strong>` : " aguardando CEP..."}
+            UF identificada: {form.uf ? <strong>{form.uf}</strong> : "aguardando CEP..."}
           </p>
           <DistributorSelect
             uf={form.uf || undefined}
@@ -264,28 +274,27 @@ export default function SimulacaoPage() {
         <section className="border rounded-lg p-4 bg-slate-50">
           <ConsumptionRoofForm
             defaultValues={form.consumptionRoof}
-            onChange={handleConsumptionRoofChange}
+            onSubmit={(input) => {
+              void handleFinishSimulation(input);
+            }}
             submitLabel="Concluir simulação"
+            submitting={submitting}
           />
+          {submitError && (
+            <p className="mt-2 text-sm text-red-600" role="alert">
+              {submitError}
+            </p>
+          )}
         </section>
       )}
 
       {step === "consumption" && (
-        <div className="flex justify-between items-center">
+        <div className="flex justify-start">
           <button
             onClick={goToLocation}
             className="px-4 py-2 text-sm rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             Voltar à localização
-          </button>
-          <button
-            onClick={() => {
-              void handleFinishSimulation();
-            }}
-            disabled={!form.consumptionRoof || submitting}
-            className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            {submitting ? "Enviando..." : "Concluir simulação"}
           </button>
         </div>
       )}
