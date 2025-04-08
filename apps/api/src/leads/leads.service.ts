@@ -4,7 +4,7 @@
  * A proposta ainda não é entregue; a entrega é feita pelo worker da BullMQ.
  */
 
-import { Injectable, ConflictException, Logger, ForbiddenException } from "@nestjs/common";
+import { Injectable, ConflictException, Logger, ForbiddenException, BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { createHash, randomUUID } from "crypto";
 import { CreateLeadDto } from "./dto/create-lead.dto";
@@ -62,6 +62,19 @@ export class LeadsService {
       }
     }
 
+    // O cliente só conhece o ID público; a chave estrangeira usa o ID interno.
+    let simulationId: string | null = null;
+    if (dto.simulationId) {
+      const simulation = await this.prisma.simulation.findUnique({
+        where: { publicId: dto.simulationId },
+        select: { id: true },
+      });
+      if (!simulation) {
+        throw new BadRequestException("Simulação não encontrada");
+      }
+      simulationId = simulation.id;
+    }
+
     const now = new Date();
     const retentionUntil = new Date(
       now.getTime() + 365 * 24 * 60 * 60 * 1000,
@@ -89,7 +102,7 @@ export class LeadsService {
           object: "SolarFlow proposta de simulação fotovoltaica",
           idempotencyKey: key,
           bodyHash,
-          simulationId: dto.simulationId ?? null,
+          simulationId,
         },
       });
 
@@ -117,6 +130,7 @@ export class LeadsService {
       phone: dto.phone,
       consent: dto.consent,
       consentVersion: dto.consentVersion,
+      simulationId: dto.simulationId,
     };
     return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }

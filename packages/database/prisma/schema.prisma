@@ -134,7 +134,7 @@ model Proposal {
   id           String   @id @default(uuid())
   leadId       String
   lead         Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  simulationId String?  @unique // Simulação de origem do orçamento (opcional)
+  simulationId String?  // Simulação de origem do orçamento (opcional)
   simulation   Simulation? @relation(fields: [simulationId], references: [id])
   status       String   @default("pending") // pending, sent, downloaded, expired
   object       String   // Objeto da proposta

@@ -35,7 +35,7 @@ export class CreateLeadDto {
   @MinLength(1)
   consentVersion!: string;
 
-  /** Simulação de origem do orçamento (opcional). Vincula a proposta aos cálculos. */
+  /** ID público da simulação de origem (opcional). Vincula a proposta aos cálculos. */
   @IsOptional()
   @IsString()
   simulationId?: string;

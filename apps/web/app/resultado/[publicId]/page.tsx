@@ -9,6 +9,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { getSimulation, type SimulationDto } from "../../../lib/api";
 import { MonthlyChart } from "../../../components/monthly-chart";
 import { AssumptionsEditor } from "../../../components/assumptions-editor";
@@ -251,6 +252,13 @@ export default function ResultPage({ params }: ResultPageProps) {
           </li>
         </ul>
       </section>
+
+      <Link
+        href={`/solicitar-proposta?simulacao=${encodeURIComponent(result.publicId)}`}
+        className="inline-block px-4 py-2 text-sm rounded-md bg-green-700 text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500"
+      >
+        Solicitar proposta desta simulação
+      </Link>
 
       {/* Premissas editáveis */}
       <section className="mt-4 border rounded-lg p-4 bg-blue-50">

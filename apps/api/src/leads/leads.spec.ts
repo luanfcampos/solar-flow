@@ -179,6 +179,58 @@ describe("Leads (e2e)", () => {
   });
 
   describe("Vínculo com a simulação", () => {
+    async function simulate(): Promise<string> {
+      const response = await request(app.getHttpServer())
+        .post("/v1/simulations")
+        .send({
+          connectionType: "monofasico",
+          monthlyConsumption: 250,
+          roof: { azimuth: 0, tilt: 20 },
+        })
+        .expect(201);
+      return response.body.publicId as string;
+    }
+
+    it("links by public id, rejects unknown ids and protects idempotency", async () => {
+      const redis = new Redis(REDIS_URL);
+      const keys = await redis.keys("solarflow:rate_limit:*");
+      if (keys.length) await redis.del(...keys);
+      await redis.quit();
+
+      const simulationId = await simulate();
+      const key = `idem-simulation-${Date.now()}`;
+      const first = await request(app.getHttpServer())
+        .post("/v1/leads")
+        .set("idempotency-key", key)
+        .send({ ...baseLead, simulationId })
+        .expect(201);
+      track(first);
+
+      const stored = await prisma.proposal.findUnique({
+        where: { id: first.body.proposal.id },
+        include: { simulation: true },
+      });
+      expect(stored?.simulation?.publicId).toBe(simulationId);
+
+      // Outra pessoa pode pedir proposta da mesma simulação pública.
+      const second = await request(app.getHttpServer())
+        .post("/v1/leads")
+        .send({ ...baseLead, simulationId })
+        .expect(201);
+      track(second);
+
+      await request(app.getHttpServer())
+        .post("/v1/leads")
+        .set("idempotency-key", key)
+        .send({ ...baseLead, simulationId: await simulate() })
+        .expect(409);
+
+      await request(app.getHttpServer())
+        .post("/v1/leads")
+        .send({ ...baseLead, simulationId: "pub_inexistente" })
+        .expect(400);
+    });
+
     it("allows status by proposal token and protects the resend route", async () => {
       const redis = new Redis(REDIS_URL);
       const keys = await redis.keys("solarflow:rate_limit:*");

@@ -42,8 +42,8 @@ export interface SimulationDto {
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}/v1${path}`, {
-    headers: { "Content-Type": "application/json", ...options.headers },
     ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
     cache: "no-store",
   });
   if (!res.ok) {
@@ -126,6 +126,8 @@ export interface CreateLeadInput {
   phone: string;
   consent: boolean;
   consentVersion: string;
+  /** ID público da simulação de origem. */
+  simulationId?: string;
   turnstileToken?: string;
 }
 
@@ -151,9 +153,13 @@ export interface CreateLeadResponseDto {
 }
 
 /** Registra um pedido de proposta com consentimento explícito. */
-export async function createLead(input: CreateLeadInput): Promise<CreateLeadResponseDto> {
+export async function createLead(
+  input: CreateLeadInput,
+  idempotencyKey: string,
+): Promise<CreateLeadResponseDto> {
   return request<CreateLeadResponseDto>("/leads", {
     method: "POST",
+    headers: { "Idempotency-Key": idempotencyKey },
     body: JSON.stringify(input),
   });
 }

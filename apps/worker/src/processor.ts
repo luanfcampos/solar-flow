@@ -75,6 +75,8 @@ interface ProposalShape {
   } | null;
 }
 
+const toNumber = (value: unknown): number | null => (value == null ? null : Number(value));
+
 export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
   const simulation = proposal.simulation;
   const results = (simulation?.results ?? {}) as unknown as RawResults;
@@ -119,9 +121,10 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
           cep: simulation.cep,
           connectionType: simulation.connectionType,
           monthlyConsumption,
-          roofAzimuth: simulation.roofAzimuth,
-          roofTilt: simulation.roofTilt,
-          roofAvailableArea: simulation.roofAvailableArea,
+          // Colunas Decimal do Prisma chegam como objetos.
+          roofAzimuth: toNumber(simulation.roofAzimuth),
+          roofTilt: toNumber(simulation.roofTilt),
+          roofAvailableArea: toNumber(simulation.roofAvailableArea),
         }
       : undefined,
     calculation: {

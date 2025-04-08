@@ -7,12 +7,15 @@
 
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { createLead, type CreateLeadInput } from "../../lib/api";
 
 export default function RequestProposalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Repetir o mesmo envio reaproveita a chave e não cria um segundo pedido.
+  const attempt = useRef<{ body: string; key: string } | null>(null);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -28,9 +31,16 @@ export default function RequestProposalPage() {
           phone: (formDataObj.get("phone") as string) ?? "",
           consent: formDataObj.get("consent") === "on",
           consentVersion: "v1.0.0",
+          simulationId:
+            new URLSearchParams(window.location.search).get("simulacao") ?? undefined,
         };
 
-        await createLead(input);
+        const body = JSON.stringify(input);
+        if (attempt.current?.body !== body) {
+          attempt.current = { body, key: crypto.randomUUID() };
+        }
+        await createLead(input, attempt.current.key);
+        attempt.current = null;
 
         setMessage({
           type: "success",
