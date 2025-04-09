@@ -65,7 +65,7 @@ export function ConsumptionRoofForm({
     defaultValues?.connectionType ?? "monofasico",
   );
   const [azimuth, setAzimuth] = useState<string>(
-    defaultValues?.roof?.azimuth?.toString() ?? "180",
+    defaultValues?.roof?.azimuth?.toString() ?? "0",
   );
   const [tilt, setTilt] = useState<string>(
     defaultValues?.roof?.tilt?.toString() ?? "25",
@@ -271,7 +271,7 @@ export function ConsumptionRoofForm({
                 max="360"
                 value={azimuth}
                 onChange={(e) => setAzimuth(e.target.value)}
-                placeholder="180"
+                placeholder="0"
                 className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <p className="text-xs text-slate-500">

@@ -37,7 +37,9 @@ export function calculateOrientationFactors(
   roof: RoofGeometry,
   latitude: number
 ): ReadonlyArray<number> {
-  const azimuthRad = (roof.azimuth * Math.PI) / 180;
+  // As fórmulas de incidência medem o azimute a partir do sul; a entrada usa
+  // 0° = norte, 90° = leste.
+  const azimuthRad = ((roof.azimuth - 180) * Math.PI) / 180;
   const tiltRad = (roof.tilt * Math.PI) / 180;
   const latRad = (latitude * Math.PI) / 180;
 
@@ -73,14 +75,14 @@ export function calculateOrientationFactors(
     // cos(ωs') = -tan(φ-β)tan(δ) for equator-facing surface
     // General case is more complex; use horizontal ωs as approximation for daily integration limits
 
-    // Numerical integration over the day (20 steps)
+    // Numerical integration over the day (40 steps)
     const steps = 40;
     let poaIntegral = 0;
     let horizontalIntegral = 0;
 
     for (let i = 0; i < steps; i++) {
       // Hour angle from -ωs to +ωs
-      const omega = -omegaS + (2 * omegaS * i) / (steps - 1);
+      const omega = -omegaS + (2 * omegaS * (i + 0.5)) / steps;
 
       // Solar zenith angle
       // cos(θz) = sin(φ)sin(δ) + cos(φ)cos(δ)cos(ω)

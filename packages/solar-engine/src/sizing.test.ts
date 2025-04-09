@@ -72,29 +72,22 @@ describe("calculateOrientationFactors", () => {
     factors.forEach((f) => expect(f).toBeGreaterThanOrEqual(0));
   });
 
-  it("south-facing tilted roof in southern hemisphere gets more in winter", () => {
-    // Viçosa, MG: latitude ~ -20.75
-    // South-facing (azimuth 180), tilt ~20°
-    const roof: RoofGeometry = { azimuth: 180, tilt: 20 };
-    const factors = calculateOrientationFactors(roof, -20.75);
+  it("north-facing roof in the southern hemisphere favours winter and yields more", () => {
+    // Viçosa, MG (latitude -20,75): o sol passa ao norte.
+    const north = calculateOrientationFactors({ azimuth: 0, tilt: 20 }, -20.75);
+    const south = calculateOrientationFactors({ azimuth: 180, tilt: 20 }, -20.75);
+    const sum = (f: ReadonlyArray<number>) => f.reduce((a, b) => a + b, 0);
 
-    // Winter months (Jun-Aug) should have higher factors than summer (Dec-Feb)
-    // for south-facing in southern hemisphere
-    const winterAvg = (factors[5] + factors[6] + factors[7]) / 3; // Jun, Jul, Aug
-    const summerAvg = (factors[11] + factors[0] + factors[1]) / 3; // Dec, Jan, Feb
-
-    expect(winterAvg).toBeGreaterThan(summerAvg);
+    expect(sum(north)).toBeGreaterThan(sum(south));
+    // Junho: o telhado norte recebe mais que o plano horizontal; o sul, menos.
+    expect(north[5]).toBeGreaterThan(1);
+    expect(south[5]).toBeLessThan(1);
   });
 
-  it("north-facing in southern hemisphere gets more in summer", () => {
-    // North-facing (azimuth 0)
-    const roof: RoofGeometry = { azimuth: 0, tilt: 20 };
-    const factors = calculateOrientationFactors(roof, -20.75);
-
-    const winterAvg = (factors[5] + factors[6] + factors[7]) / 3;
-    const summerAvg = (factors[11] + factors[0] + factors[1]) / 3;
-
-    expect(summerAvg).toBeGreaterThan(winterAvg);
+  it("east and west roofs yield the same over a symmetric day", () => {
+    const east = calculateOrientationFactors({ azimuth: 90, tilt: 20 }, -20.75);
+    const west = calculateOrientationFactors({ azimuth: 270, tilt: 20 }, -20.75);
+    east.forEach((f, i) => expect(f).toBeCloseTo(west[i]!, 6));
   });
 
   it("flat roof has factor ~1 year-round", () => {
@@ -234,14 +227,14 @@ describe("sizeArray - Physical examples", () => {
       distanceKm: 0,
     };
 
-    const roof: RoofGeometry = { azimuth: 0, tilt: 20 };
+    const roof: RoofGeometry = { azimuth: 0, tilt: 0 };
     const module: ModuleSpec = { wp: 500, area: 2.3 };
     const pr: PerformanceRatio = { value: 0.8, description: "Standard" };
 
-    // Use consumption that yields target between 4.0 and 4.5 kWp
-    // so we get 9 modules = 4.5 kWp installed
+    // Plano horizontal: 5,5 × 365 × 0,8 = 1606 kWh/kWp/ano.
+    // Alvo: (600 - 30) × 12 / 1606 = 4,26 kWp, portanto 9 módulos.
     const input: SizingInput = {
-      consumption: 520, // kWh/month
+      consumption: 600, // kWh/month
       connectionType: "monofasico",
       irradiance,
       roof,
