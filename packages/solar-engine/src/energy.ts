@@ -2,6 +2,7 @@
  * Energy compensation model.
  * Implements fluxo de energia, disponibilidade (piso de faturamento),
  * Fio B, and compensation rules per REN 1000/2021 Art. 291 and Lei 14.300/2022.
+ * A conta é calculada mês a mês.
  */
 
 import { Decimal } from "decimal.js";
@@ -59,29 +60,29 @@ export interface AnnualEnergyResult {
   totalImported: Decimal;
   /** Total annual compensated (kWh) */
   totalCompensated: Decimal;
-  /** Total annual energy billed (kWh) - consumption minus compensated */
+  /** Total annual energy billed (kWh) - imported minus compensated */
   totalBilled: Decimal;
   /** Total annual credits expired (kWh) */
   totalCreditsExpired: Decimal;
 }
 
-/** Result of billing calculation with tariff components */
+/** Annual billing result, summed from the monthly bills */
 export interface BillingResult {
-  /** Energy charge: consumption × TE (R$) */
+  /** Energy component of the bill with solar: TE (R$) */
   energyCharge: Decimal;
-  /** Distribution charge: consumption × TUSD (R$) */
+  /** Distribution component of the bill with solar: TUSD (R$) */
   distributionCharge: Decimal;
-  /** Fio B charge: consumption × Fio B (R$) */
+  /** Fio B share charged on compensated energy (R$) */
   fioBCharge: Decimal;
-  /** Availability floor (minimum billed kWh) */
+  /** Availability floor (minimum billed kWh per month) */
   availabilityFloorKwh: Decimal;
-  /** Whether availability floor applies */
+  /** Whether the floor applied in at least one month */
   availabilityApplied: boolean;
-  /** Total bill before compensation (R$) */
+  /** Annual bill without solar generation (R$) */
   totalBeforeCompensation: Decimal;
-  /** Total bill after compensation (R$) */
+  /** Annual bill with solar generation (R$) */
   totalAfterCompensation: Decimal;
-  /** Savings from compensation (R$) */
+  /** Difference between both bills (R$) */
   savings: Decimal;
 }
 
@@ -155,69 +156,41 @@ export function calculateMonthlyEnergyBalance(
     const consumption = monthlyConsumption[actualMonth] ?? new Decimal(0);
     const generation = monthlyGeneration[actualMonth] ?? new Decimal(0);
 
-    // Self-consumption: fraction of generation consumed simultaneously
-    const selfConsumption = generation.mul(selfConsumptionRatio);
-
-    // Exported = generation not self-consumed
+    // Simultaneous self-consumption cannot exceed what was consumed
+    const selfConsumption = Decimal.min(generation.mul(selfConsumptionRatio), consumption);
     const exported = generation.minus(selfConsumption);
-
-    // Imported = consumption not covered by self-consumption
-    const imported = Decimal.max(consumption.minus(selfConsumption), 0);
-
-    // Compensated: use credits first, then current month's exported
-    let availableCredits = creditQueue.reduce(
-      (sum, batch) => sum.plus(batch.amount),
-      new Decimal(0)
-    );
-    let compensated = new Decimal(0);
-
-    // Use existing credits (FIFO) to cover imported energy
-    let remainingImport = imported;
-    let creditsExpiredThisMonth = new Decimal(0);
+    const imported = consumption.minus(selfConsumption);
 
     // Expire credits older than creditExpiryMonths
-    const expiryMonth = actualMonth - creditExpiryMonths;
-    const remainingQueue: CreditBatch[] = [];
+    let creditsExpiredThisMonth = new Decimal(0);
+    const expiryMonth = month - creditExpiryMonths;
+    const valid: CreditBatch[] = [];
     for (const batch of creditQueue) {
       if (batch.monthOrigin > expiryMonth) {
-        remainingQueue.push(batch);
+        valid.push(batch);
       } else {
         creditsExpiredThisMonth = creditsExpiredThisMonth.plus(batch.amount);
       }
     }
-    creditQueue.length = 0;
-      creditQueue.push(...remainingQueue);
 
-    // Recalculate available credits after expiry
-    availableCredits = creditQueue.reduce(
-      (sum, batch) => sum.plus(batch.amount),
-      new Decimal(0)
-    );
-
-    // Apply credits to imported energy
-    compensated = Decimal.min(availableCredits, remainingImport);
-    remainingImport = remainingImport.minus(compensated);
-
-    // Reduce credit batches by compensated amount (FIFO)
-    let remainingCompensation = compensated;
+    // This month's export offsets this month's import first, then older credits
+    let compensated = Decimal.min(exported, imported);
+    let remainingImport = imported.minus(compensated);
     const updatedQueue: CreditBatch[] = [];
-    for (const batch of creditQueue) {
-      if (remainingCompensation.gt(0)) {
-        const used = Decimal.min(batch.amount, remainingCompensation);
-        const remaining = batch.amount.minus(used);
-        remainingCompensation = remainingCompensation.minus(used);
-        if (remaining.gt(0)) {
-          updatedQueue.push({ amount: remaining, monthOrigin: batch.monthOrigin });
-        }
-      } else {
-        updatedQueue.push(batch);
+    for (const batch of valid) {
+      const used = Decimal.min(batch.amount, remainingImport);
+      remainingImport = remainingImport.minus(used);
+      compensated = compensated.plus(used);
+      if (batch.amount.gt(used)) {
+        updatedQueue.push({ amount: batch.amount.minus(used), monthOrigin: batch.monthOrigin });
       }
+    }
+    const surplus = exported.minus(Decimal.min(exported, imported));
+    if (surplus.gt(0)) {
+      updatedQueue.push({ amount: surplus, monthOrigin: month });
     }
     creditQueue.length = 0;
     creditQueue.push(...updatedQueue);
-
-    // Add current month's exported to credits
-    creditQueue.push({ amount: exported, monthOrigin: actualMonth });
 
     // Credit balance after this month
     const creditBalance = creditQueue.reduce(
@@ -246,7 +219,7 @@ export function calculateMonthlyEnergyBalance(
     totalCreditsExpired = totalCreditsExpired.plus(creditsExpiredThisMonth);
   }
 
-  const totalBilled = Decimal.max(totalConsumption.minus(totalCompensated), 0);
+  const totalBilled = totalImported.minus(totalCompensated);
 
   return {
     monthly,
@@ -262,61 +235,50 @@ export function calculateMonthlyEnergyBalance(
 }
 
 /**
- * Calculates the billing result with tariff components.
- * Applies availability floor as minimum billed energy.
- * Does NOT automatically add floor and Fio B together.
+ * Calculates the annual bill, month by month, with and without solar.
+ * TUSD already contains Fio B: only the transition share of Fio B is charged
+ * again on compensated energy. The availability floor is a monthly minimum,
+ * not added on top of the other charges.
  *
- * @param energyResult - Annual energy result
+ * @param energyResult - Annual energy result with monthly balances
  * @param tariff - Tariff components (TE, TUSD, Fio B)
  * @param connectionType - Connection type for availability floor
- * @param year - Year for Fio B transition percentage
- * @param compensatedEligible - Whether compensated energy is eligible for Fio B reduction
+ * @param year - Year for Fio B transition percentage (2029 onwards is a scenario)
  * @returns Billing result
  */
 export function calculateBilling(
   energyResult: AnnualEnergyResult,
   tariff: TariffComponents,
   connectionType: ConnectionType,
-  year: number,
-  compensatedEligible = true
+  year: number
 ): BillingResult {
   const floor = new Decimal(AVAILABILITY_FLOOR[connectionType] ?? 0);
-  const billedEnergy = Decimal.max(energyResult.totalBilled, floor);
-  const availabilityApplied = billedEnergy.gt(energyResult.totalBilled);
+  const rate = tariff.te.plus(tariff.tusd);
+  const fioBRate = tariff.fioB.mul(getFioBTransitionPercentage(year) ?? 0);
 
-  // Energy charge: billed energy × TE
-  const energyCharge = billedEnergy.mul(tariff.te);
+  let energyCharge = new Decimal(0);
+  let distributionCharge = new Decimal(0);
+  let fioBCharge = new Decimal(0);
+  let withoutSolar = new Decimal(0);
+  let availabilityApplied = false;
 
-  // Distribution charge: billed energy × TUSD
-  const distributionCharge = billedEnergy.mul(tariff.tusd);
+  for (const month of energyResult.monthly) {
+    const billed = month.imported.minus(month.compensated);
+    const fioB = month.compensated.mul(fioBRate);
+    withoutSolar = withoutSolar.plus(Decimal.max(month.consumption, floor).mul(rate));
 
-  // Fio B charge: only on non-compensated portion, with transition percentage
-  // Fio B applies to the energy actually billed (after compensation)
-  const fioBTransition = getFioBTransitionPercentage(year);
-  const fioBRate = fioBTransition !== undefined ? tariff.fioB.mul(fioBTransition) : tariff.fioB;
-
-  // If compensated energy is not eligible for Fio B reduction,
-  // apply Fio B only to the portion above compensated energy
-  let fioBCharge: Decimal;
-  if (compensatedEligible && fioBTransition !== undefined && fioBTransition < 1) {
-    // Partial Fio B on compensated energy: reduced rate applies to compensated portion
-    const nonCompensatedPortion = energyResult.totalBilled;
-    fioBCharge = nonCompensatedPortion.mul(fioBRate);
-  } else {
-    fioBCharge = billedEnergy.mul(fioBRate);
+    if (billed.mul(rate).plus(fioB).lt(floor.mul(rate))) {
+      availabilityApplied = true;
+      energyCharge = energyCharge.plus(floor.mul(tariff.te));
+      distributionCharge = distributionCharge.plus(floor.mul(tariff.tusd));
+    } else {
+      energyCharge = energyCharge.plus(billed.mul(tariff.te));
+      distributionCharge = distributionCharge.plus(billed.mul(tariff.tusd));
+      fioBCharge = fioBCharge.plus(fioB);
+    }
   }
 
-  const totalBeforeCompensation = energyCharge.plus(distributionCharge).plus(fioBCharge);
-
-  // Savings = what would be paid without solar vs what is paid with solar
-  // Without solar: full consumption billed at TE + TUSD + Fio B
-  const fullConsumption = Decimal.max(energyResult.totalConsumption, floor);
-  const withoutSolar = fullConsumption
-    .mul(tariff.te)
-    .plus(fullConsumption.mul(tariff.tusd))
-    .plus(fullConsumption.mul(fioBRate));
-
-  const savings = Decimal.max(withoutSolar.minus(totalBeforeCompensation), 0);
+  const withSolar = energyCharge.plus(distributionCharge).plus(fioBCharge);
 
   return {
     energyCharge,
@@ -324,56 +286,8 @@ export function calculateBilling(
     fioBCharge,
     availabilityFloorKwh: floor,
     availabilityApplied,
-    totalBeforeCompensation,
-    totalAfterCompensation: totalBeforeCompensation,
-    savings,
+    totalBeforeCompensation: withoutSolar,
+    totalAfterCompensation: withSolar,
+    savings: Decimal.max(withoutSolar.minus(withSolar), 0),
   };
-}
-
-/**
- * Calculates the effective tariff rate (R$/kWh) from tariff components.
- * Used for simple bill comparison.
- *
- * @param tariff - Tariff components
- * @returns Effective rate in R$/kWh
- */
-export function calculateEffectiveRate(tariff: TariffComponents): Decimal {
-  return tariff.te.plus(tariff.tusd).plus(tariff.fioB);
-}
-
-/**
- * Compares bills with and without solar generation.
- *
- * @param consumption - Annual consumption (kWh)
- * @param billedWithSolar - Annual billed energy with solar (kWh)
- * @param tariff - Tariff components
- * @param connectionType - Connection type
- * @param year - Year for Fio B transition
- * @returns Savings and both bill amounts
- */
-export function compareBills(
-  consumption: Decimal,
-  billedWithSolar: Decimal,
-  tariff: TariffComponents,
-  connectionType: ConnectionType,
-  year: number
-): {
-  billWithoutSolar: Decimal;
-  billWithSolar: Decimal;
-  savings: Decimal;
-} {
-  const floor = new Decimal(AVAILABILITY_FLOOR[connectionType] ?? 0);
-  const billedWithoutSolar = Decimal.max(consumption, floor);
-  const billedWith = Decimal.max(billedWithSolar, floor);
-
-  const fioBTransition = getFioBTransitionPercentage(year);
-  const fioBRate = fioBTransition !== undefined ? tariff.fioB.mul(fioBTransition) : tariff.fioB;
-
-  const rate = tariff.te.plus(tariff.tusd).plus(fioBRate);
-
-  const billWithoutSolar = billedWithoutSolar.mul(rate);
-  const billWithSolar = billedWith.mul(rate);
-  const savings = Decimal.max(billWithoutSolar.minus(billWithSolar), 0);
-
-  return { billWithoutSolar, billWithSolar, savings };
 }

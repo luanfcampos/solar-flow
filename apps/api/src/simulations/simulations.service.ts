@@ -117,15 +117,6 @@ export class SimulationsService {
     // 4. Calculate sizing and generation
     const sizing = sizeArray(sizingInput);
 
-    // 5. Calculate energy balance and billing
-    const monthlyConsumptionDecimals = monthlyConsumption.map((c) => new Decimal(c));
-    const monthlyGeneration = sizing.monthlyGeneration.map((g: Decimal) => new Decimal(g.toString()));
-    const energyResult = calculateMonthlyEnergyBalance(
-      monthlyConsumptionDecimals,
-      monthlyGeneration,
-      Number(assumption.selfConsumptionRatio)
-    );
-
     // Resolve tariff components (use distributor tariff if available, else effective rate)
     let tariffTe = new Decimal("0.5");
     let tariffTusd = new Decimal("0.3");
@@ -140,22 +131,35 @@ export class SimulationsService {
         orderBy: [{ effectiveFrom: "desc" }],
       });
       if (tariff) {
-        tariffTe = tariff.te;
-        tariffTusd = tariff.tusd;
-        tariffFioB = tariff.fioB;
+        tariffTe = new Decimal(tariff.te.toString());
+        tariffTusd = new Decimal(tariff.tusd.toString());
+        tariffFioB = new Decimal(tariff.fioB.toString());
       }
     }
 
-    const billingResult = calculateBilling(
-      energyResult,
-      { te: tariffTe, tusd: tariffTusd, fioB: tariffFioB },
-      connectionType,
-      CALCULATION_YEAR
-    );
+    // 5. Balance and bill for each year: generation degrades and the Fio B
+    // share changes with the calendar (2029 onwards is a scenario)
+    const monthlyConsumptionDecimals = monthlyConsumption.map((c) => new Decimal(c));
+    const years = Array.from({ length: assumption.analysisYears }, (_, index) => {
+      const factor = new Decimal(1).minus(assumption.degradationRate.toString()).pow(index);
+      const energy = calculateMonthlyEnergyBalance(
+        monthlyConsumptionDecimals,
+        sizing.monthlyGeneration.map((g: Decimal) => new Decimal(g.toString()).mul(factor)),
+        Number(assumption.selfConsumptionRatio),
+      );
+      const billing = calculateBilling(
+        energy,
+        { te: tariffTe, tusd: tariffTusd, fioB: tariffFioB },
+        connectionType,
+        CALCULATION_YEAR + index,
+      );
+      return { energy, billing };
+    });
+    const energyResult = years[0]!.energy;
+    const billingResult = years[0]!.billing;
 
     // 6. Project investment and financial returns
-    const firstYearSavings = billingResult.savings;
-    const projection = projectInvestment(sizing, firstYearSavings, {
+    const projection = projectInvestment(sizing, years.map((y) => y.billing.savings), {
       costPerWp: assumption.costPerWp,
       upfrontExtras: assumption.upfrontExtras,
       tariffAdjustmentRate: assumption.tariffAdjustmentRate,
@@ -198,7 +202,7 @@ export class SimulationsService {
         finance: projection,
         emissions,
       },
-      calculationVersion: assumption.version,
+      calculationVersion: `${assumption.version}-calc2`,
     };
     const simulation = await this.prisma.simulation.create({
       /* eslint-disable-next-line @typescript-eslint/no-explicit-any */

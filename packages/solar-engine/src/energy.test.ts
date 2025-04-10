@@ -8,12 +8,10 @@ import { Decimal } from "decimal.js";
 import {
   calculateMonthlyEnergyBalance,
   calculateBilling,
-  calculateEffectiveRate,
-  compareBills,
   getFioBTransitionPercentage,
   AVAILABILITY_FLOOR,
 } from "./energy";
-import type { AnnualEnergyResult, TariffComponents } from "./energy";
+import type { TariffComponents } from "./energy";
 
 describe("Availability floors (REN 1000 Art. 291)", () => {
   it("monofásico/bifásico 2 condutores = 30 kWh", () => {
@@ -125,10 +123,9 @@ describe("calculateMonthlyEnergyBalance", () => {
       highGen,
       0.3, // selfConsumption = 150, exported = 350, imported = 250
     );
-    // creditBalance after month 0 = 350 (exported) - 0 (no prior credits used since imported < exported)
-    // Actually: imported=250, compensated from credits=0 (no credits yet), then exported=350 added to credits
-    // creditBalance = 350
-    expect(result.monthly[0].creditBalance.equals(350)).toBe(true);
+    // exportado 350 abate os 250 importados no próprio mês; sobram 100
+    expect(result.monthly[0].compensated.equals(250)).toBe(true);
+    expect(result.monthly[0].creditBalance.equals(100)).toBe(true);
   });
 
   it("credits are used to offset imported energy", () => {
@@ -147,13 +144,12 @@ describe("calculateMonthlyEnergyBalance", () => {
     ];
     const result = calculateMonthlyEnergyBalance(cons, gen, 0.3);
 
-    // Month 0: selfConsumption=150, exported=350, imported=250, creditBalance=350
-    expect(result.monthly[0].creditBalance.equals(350)).toBe(true);
+    // Month 0: exported=350, imported=250, saldo 100
+    expect(result.monthly[0].creditBalance.equals(100)).toBe(true);
 
-    // Month 1: selfConsumption=30, exported=70, imported=370
-    // Credits available: 350, so compensated = 350, imported after credits = 20
-    expect(result.monthly[1].compensated.equals(350)).toBe(true);
-    expect(result.monthly[1].creditBalance.equals(70)).toBe(true); // 70 new export
+    // Month 1: exported=70, imported=370; usa 70 do mês e 100 de saldo
+    expect(result.monthly[1].compensated.equals(170)).toBe(true);
+    expect(result.monthly[1].creditBalance.equals(0)).toBe(true);
   });
 
   it("credits expire after creditExpiryMonths", () => {
@@ -167,14 +163,12 @@ describe("calculateMonthlyEnergyBalance", () => {
       1 // expire after 1 month
     );
 
-    // Month 0: creditBalance = 350
-    expect(result.monthly[0].creditBalance.equals(350)).toBe(true);
-    // Month 1: credits from month 0 expire, new credits added
-    // creditsExpired in month 1 should include month 0's credits
-    expect(result.monthly[1].creditsExpired.gte(0)).toBe(true);
+    // Month 0: saldo 100, que expira no mês seguinte
+    expect(result.monthly[0].creditBalance.equals(100)).toBe(true);
+    expect(result.monthly[1].creditsExpired.equals(100)).toBe(true);
   });
 
-  it("totalBilled = totalConsumption - totalCompensated", () => {
+  it("totalBilled = totalImported - totalCompensated", () => {
     const result = calculateMonthlyEnergyBalance(
       consumption,
       generation,
@@ -184,7 +178,7 @@ describe("calculateMonthlyEnergyBalance", () => {
       (sum, m) => sum.plus(m.compensated),
       new Decimal(0)
     );
-    expect(result.totalBilled.equals(result.totalConsumption.minus(totalCompensated))).toBe(true);
+    expect(result.totalBilled.equals(result.totalImported.minus(totalCompensated))).toBe(true);
   });
 
   it("throws on wrong array length", () => {
@@ -209,141 +203,48 @@ describe("calculateMonthlyEnergyBalance", () => {
 });
 
 describe("calculateBilling", () => {
+  // TE 0,50; TUSD 0,30 (inclui Fio B 0,10); piso 30 kWh; 2025 cobra 45% do Fio B.
   const tariff: TariffComponents = {
-    te: new Decimal("0.60"),
-    tusd: new Decimal("0.20"),
+    te: new Decimal("0.50"),
+    tusd: new Decimal("0.30"),
     fioB: new Decimal("0.10"),
   };
-
-  const energyResult: AnnualEnergyResult = {
-    totalConsumption: new Decimal(4800),
-    totalGeneration: new Decimal(3600),
-    totalSelfConsumption: new Decimal(1080),
-    totalExported: new Decimal(2520),
-    totalImported: new Decimal(3720),
-    totalCompensated: new Decimal(1000),
-    totalBilled: new Decimal(3800),
-    totalCreditsExpired: new Decimal(0),
-    monthly: [],
-  };
-
-  it("calculates energy charge", () => {
-    const result = calculateBilling(
-      energyResult,
+  const bill = (consumption: number, generation: number, ratio: number, year = 2025) =>
+    calculateBilling(
+      calculateMonthlyEnergyBalance(
+        Array(12).fill(new Decimal(consumption)),
+        Array(12).fill(new Decimal(generation)),
+        ratio
+      ),
       tariff,
       "monofasico",
-      2025
+      year
     );
-    // billed = max(3800, 30) = 3800
-    // energyCharge = 3800 × 0.60 = 2280
-    expect(result.energyCharge.equals(2280)).toBe(true);
+
+  it("charges net energy plus the Fio B share on compensated energy", () => {
+    // mês: autoconsumo 60, exportado 140, importado 240, faturado 100
+    // 100 × 0,80 + 140 × 0,045 = 86,30; sem geração 240,00
+    const result = bill(300, 200, 0.3);
+    expect(result.totalAfterCompensation.equals(86.3 * 12)).toBe(true);
+    expect(result.totalBeforeCompensation.equals(240 * 12)).toBe(true);
+    expect(result.fioBCharge.equals(6.3 * 12)).toBe(true);
+    expect(result.savings.equals("1844.4")).toBe(true);
   });
 
-  it("calculates distribution charge", () => {
-    const result = calculateBilling(
-      energyResult,
-      tariff,
-      "monofasico",
-      2025
-    );
-    // distributionCharge = 3800 × 0.20 = 760
-    expect(result.distributionCharge.equals(760)).toBe(true);
-  });
-
-  it("calculates Fio B charge with transition", () => {
-    const result = calculateBilling(
-      energyResult,
-      tariff,
-      "monofasico",
-      2025
-    );
-    // 2025: Fio B transition = 0.45, rate = 0.10 × 0.45 = 0.045
-    // fioBCharge = 3800 × 0.045 = 171
-    expect(result.fioBCharge.equals(171)).toBe(true);
-  });
-
-  it("applies availability floor when billed below floor", () => {
-    const lowResult = {
-      ...energyResult,
-      totalBilled: new Decimal(10), // below 30 floor
-    };
-    const result = calculateBilling(
-      lowResult,
-      tariff,
-      "monofasico",
-      2025
-    );
+  it("counts self-consumed energy as savings", () => {
+    const result = bill(300, 300, 1);
     expect(result.availabilityApplied).toBe(true);
-    expect(result.energyCharge.equals(30 * 0.60)).toBe(true); // 18
+    expect(result.savings.equals(216 * 12)).toBe(true);
   });
 
-  it("does not apply floor when billed above floor", () => {
-    const result = calculateBilling(
-      energyResult,
-      tariff,
-      "monofasico",
-      2025
-    );
-    expect(result.availabilityApplied).toBe(false);
-  });
-
-  it("calculates savings correctly", () => {
-    const result = calculateBilling(
-      energyResult,
-      tariff,
-      "monofasico",
-      2025
-    );
-    // without solar: 4800 × (0.60 + 0.20 + 0.045) = 4800 × 0.845 = 4056
-    // with solar: 3800 × 0.845 = 3211
-    // savings = 4056 - 3211 = 845
-    expect(result.savings.equals(845)).toBe(true);
-  });
-});
-
-describe("calculateEffectiveRate", () => {
-  it("sums TE + TUSD + Fio B", () => {
-    const tariff: TariffComponents = {
-      te: new Decimal("0.60"),
-      tusd: new Decimal("0.20"),
-      fioB: new Decimal("0.10"),
-    };
-    expect(calculateEffectiveRate(tariff).equals(0.90)).toBe(true);
-  });
-});
-
-describe("compareBills", () => {
-  const tariff: TariffComponents = {
-    te: new Decimal("0.60"),
-    tusd: new Decimal("0.20"),
-    fioB: new Decimal("0.10"),
-  };
-
-  it("calculates savings from solar", () => {
-    const result = compareBills(
-      new Decimal(4800),
-      new Decimal(3800),
-      tariff,
-      "monofasico",
-      2025
-    );
-    // rate = 0.60 + 0.20 + 0.045 = 0.845
-    // without = 4800 × 0.845 = 4056
-    // with = 3800 × 0.845 = 3211
-    // savings = 845
-    expect(result.billWithoutSolar.equals(4056)).toBe(true);
-    expect(result.billWithSolar.equals(3211)).toBe(true);
-    expect(result.savings.equals(845)).toBe(true);
-  });
-
-  it("returns zero savings when billed energy is same", () => {
-    const result = compareBills(
-      new Decimal(4000),
-      new Decimal(4000),
-      tariff,
-      "monofasico",
-      2025
-    );
+  it("applies the floor every month, even with no consumption", () => {
+    const result = bill(0, 0, 0.3);
+    expect(result.totalAfterCompensation.equals(24 * 12)).toBe(true);
     expect(result.savings.equals(0)).toBe(true);
+  });
+
+  it("raises the Fio B share over the transition years", () => {
+    // 2028: 100 × 0,80 + 140 × 0,09 = 92,60
+    expect(bill(300, 200, 0.3, 2028).totalAfterCompensation.equals("1111.2")).toBe(true);
   });
 });

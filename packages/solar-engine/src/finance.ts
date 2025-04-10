@@ -104,13 +104,14 @@ export function calculateTotalInvestment(
  * Models generation degradation, tariff escalation, O&M costs.
  *
  * @param sizingResult - Sizing result
- * @param firstYearSavings - Savings in year 1 (R$)
+ * @param savings - Savings in year 1 (R$), or one value per year already
+ *   reflecting degradation and tariff rules, before tariff escalation
  * @param assumptions - Financial assumptions
  * @returns Investment projection
  */
 export function projectInvestment(
   sizingResult: SizingResult,
-  firstYearSavings: Decimal,
+  savings: Decimal | ReadonlyArray<Decimal>,
   assumptions: FinancialAssumptions
 ): InvestmentProjection {
   const totalInvestment = calculateTotalInvestment(sizingResult, assumptions);
@@ -154,7 +155,10 @@ export function projectInvestment(
       ? new Decimal(1).plus(tariffRate).pow(year - 1)
       : new Decimal(1);
 
-    const yearSavings = firstYearSavings.mul(generationFactor).mul(tariffFactor);
+    const baseSavings = Array.isArray(savings)
+      ? (savings[year - 1] ?? new Decimal(0))
+      : (savings as Decimal).mul(generationFactor);
+    const yearSavings = baseSavings.mul(tariffFactor);
 
     // O&M cost: percentage of system cost per year
     const omCost = totalInvestment.mul(omPercentage);
