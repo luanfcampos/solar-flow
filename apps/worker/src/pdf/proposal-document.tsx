@@ -288,8 +288,7 @@ export function ProposalDocument({
         })
         </Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>Tarifas:</Text> ANEEL - distribuidora, subgrupo e
-          modalidade vigentes
+          <Text style={styles.bold}>Tarifas:</Text> {c.tariffSource}
         </Text>
         <Text style={styles.text}>
           <Text style={styles.bold}>Fator de emissão:</Text> MCTI - Sistema Interligado

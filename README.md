@@ -90,7 +90,7 @@ pnpm dev
 
 1. Acesse `http://localhost:3000/simulacao`.
 2. Informe o CEP e escolha a distribuidora.
-3. Informe o consumo médio mensal, o tipo de ligação e o telhado.
+3. Informe o consumo (média mensal ou os 12 meses), o tipo de ligação e o telhado.
 4. Veja o resultado da simulação e, se quiser, solicite a proposta.
 
 A proposta é enviada por e-mail com um link válido por sete dias. `WEB_URL` define o endereço usado nesse link.

@@ -25,17 +25,18 @@ import {
 import type { ConsumptionRoofInput } from "../../components/consumption-roof-form";
 import { createSimulation } from "../../lib/api";
 
-/** Centro de Viçosa, MG, usado como aproximação quando não há coordenadas. */
-const VICOSA_LAT = -20.7587;
-const VICOSA_LON = -42.8666;
+/** Centro de Viçosa, MG, usado como aproximação para CEPs do município. */
+const VICOSA_LAT = "-20.7587";
+const VICOSA_LON = "-42.8666";
 
 type Step = "location" | "consumption";
 
 interface FormState {
   cep: string;
   uf: string;
-  latitude: number;
-  longitude: number;
+  /** Texto digitado; vazio quando o ponto ainda não foi informado. */
+  latitude: string;
+  longitude: string;
   distributor: { id: string; codeANEEL: string; name: string; uf: string } | null;
   consumptionRoof?: ConsumptionRoofInput;
 }
@@ -56,17 +57,11 @@ export default function SimulacaoPage() {
   const router = useRouter();
 
   const handleLatitudeChange = useCallback((value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      latitude: parseFloat(value) || VICOSA_LAT,
-    }));
+    setForm((prev) => ({ ...prev, latitude: value }));
   }, []);
 
   const handleLongitudeChange = useCallback((value: string) => {
-    setForm((prev) => ({
-      ...prev,
-      longitude: parseFloat(value) || VICOSA_LON,
-    }));
+    setForm((prev) => ({ ...prev, longitude: value }));
   }, []);
 
   /** Restaura o rascunho ao montar a página. */
@@ -81,8 +76,8 @@ export default function SimulacaoPage() {
       ...prev,
       cep,
       uf,
-      latitude,
-      longitude,
+      latitude: latitude === undefined ? "" : String(latitude),
+      longitude: longitude === undefined ? "" : String(longitude),
       distributor,
     }));
     const consumptionRoof = draftToConsumptionRoofInput(saved);
@@ -105,8 +100,8 @@ export default function SimulacaoPage() {
     const draft: Omit<SimulationDraft, "updatedAt"> = {
       cep: form.cep || undefined,
       uf: form.uf || undefined,
-      latitude: form.latitude,
-      longitude: form.longitude,
+      latitude: form.latitude === "" ? undefined : Number(form.latitude),
+      longitude: form.longitude === "" ? undefined : Number(form.longitude),
       distributor: form.distributor,
       consumptionRoof: form.consumptionRoof,
     };
@@ -124,8 +119,8 @@ export default function SimulacaoPage() {
       try {
         const result = await createSimulation({
           cep: form.cep || undefined,
-          latitude: form.latitude,
-          longitude: form.longitude,
+          latitude: Number(form.latitude),
+          longitude: Number(form.longitude),
           distributorId: form.distributor.id,
           connectionType: consumptionRoof.connectionType,
           monthlyConsumption: consumptionRoof.monthlyConsumption,
@@ -133,17 +128,23 @@ export default function SimulacaoPage() {
           roof: consumptionRoof.roof,
         });
         router.push(`/resultado/${result.publicId}`);
-      } catch {
+      } catch (err) {
         setSubmitting(false);
-        setSubmitError("Não foi possível concluir a simulação. Revise os dados e tente novamente.");
+        setSubmitError(
+          err instanceof Error ? err.message : "Não foi possível concluir a simulação.",
+        );
       }
     },
     [form, router],
   );
 
   const handleAddressFound = useCallback((address: ViaCepAddress) => {
+    const inVicosa = address.uf === "MG" && address.localidade === "Viçosa";
     setForm((prev) => ({
       ...prev,
+      // Fora de Viçosa o ponto precisa ser informado pelo usuário.
+      latitude: inVicosa ? VICOSA_LAT : "",
+      longitude: inVicosa ? VICOSA_LON : "",
       uf: address.uf,
       cep: address.cep,
       distributor: prev.distributor?.uf === address.uf ? prev.distributor : null,
@@ -161,12 +162,19 @@ export default function SimulacaoPage() {
     setStep("location");
   }, []);
 
+  const hasPoint =
+    form.latitude !== "" &&
+    form.longitude !== "" &&
+    Number.isFinite(Number(form.latitude)) &&
+    Number.isFinite(Number(form.longitude));
+  const canAdvance = Boolean(form.uf && form.distributor && hasPoint);
+
   const goToConsumption = useCallback(() => {
-    if (!form.uf || !form.distributor) {
+    if (!canAdvance) {
       return;
     }
     setStep("consumption");
-  }, [form.uf, form.distributor]);
+  }, [canAdvance]);
 
   return (
     <main className="max-w-4xl mx-auto p-4 space-y-6">
@@ -191,7 +199,7 @@ export default function SimulacaoPage() {
         </button>
         <button
           onClick={goToConsumption}
-          disabled={!form.uf || !form.distributor}
+          disabled={!canAdvance}
           aria-pressed={step === "consumption"}
           className={`px-3 py-1.5 rounded-md text-sm transition disabled:opacity-50 ${
             step === "consumption"
@@ -216,7 +224,7 @@ export default function SimulacaoPage() {
                 id="latitude"
                 type="number"
                 step="any"
-                value={form.latitude.toFixed(4)}
+                value={form.latitude}
                 onChange={(e) => handleLatitudeChange(e.target.value)}
                 className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
@@ -229,13 +237,23 @@ export default function SimulacaoPage() {
                 id="longitude"
                 type="number"
                 step="any"
-                value={form.longitude.toFixed(4)}
+                value={form.longitude}
                 onChange={(e) => handleLongitudeChange(e.target.value)}
                 className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
-          <Map latitude={form.latitude} longitude={form.longitude} label="Local selecionado" />
+          <p className="text-xs text-slate-500 mt-2">
+            Para CEPs de Viçosa usamos o centro do município como aproximação. Nas
+            demais cidades, informe a latitude e a longitude do imóvel.
+          </p>
+          {hasPoint && (
+            <Map
+              latitude={Number(form.latitude)}
+              longitude={Number(form.longitude)}
+              label="Local selecionado"
+            />
+          )}
         </section>
       )}
 
@@ -262,7 +280,7 @@ export default function SimulacaoPage() {
         <div className="flex justify-end">
           <button
             onClick={goToConsumption}
-            disabled={!form.uf || !form.distributor}
+            disabled={!canAdvance}
             className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             Avançar para consumo e telhado

@@ -108,7 +108,10 @@ export default function ResultPage({ params }: ResultPageProps) {
         </p>
       )}
       {/* Gráfico mensal */}
-      <MonthlyChart monthlyGeneration={result.monthlyGeneration} />
+      <MonthlyChart
+        monthlyGeneration={result.monthlyGeneration}
+        monthlyConsumption={result.monthlyConsumption}
+      />
 
       {/* Tabela de resultados */}
       <section className="mt-4">
@@ -205,6 +208,24 @@ export default function ResultPage({ params }: ResultPageProps) {
             </tr>
             <tr>
               <td className="border border-slate-200 px-3 py-2 text-sm">
+                Payback descontado
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.discountedPaybackYear !== null
+                  ? `${result.discountedPaybackYear} anos`
+                  : "Não atingido em 25 anos"}
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                Emissões evitadas acumuladas
+              </td>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
+                {result.cumulativeAvoidedEmissions} tCO₂
+              </td>
+            </tr>
+            <tr>
+              <td className="border border-slate-200 px-3 py-2 text-sm">
                 VPL
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
@@ -231,6 +252,28 @@ export default function ResultPage({ params }: ResultPageProps) {
         </table>
       </section>
 
+      <details className="mt-4">
+        <summary className="text-sm font-bold cursor-pointer">Fluxo de caixa anual</summary>
+        <table className="w-full text-left border-collapse border border-slate-200 text-sm mt-2">
+          <thead>
+            <tr className="bg-slate-50">
+              <th className="border border-slate-200 px-3 py-1">Ano</th>
+              <th className="border border-slate-200 px-3 py-1">Fluxo (R$)</th>
+              <th className="border border-slate-200 px-3 py-1">Acumulado (R$)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.cashFlows.map((flow) => (
+              <tr key={flow.year}>
+                <td className="border border-slate-200 px-3 py-1">{flow.year}</td>
+                <td className="border border-slate-200 px-3 py-1">{flow.netCashFlow}</td>
+                <td className="border border-slate-200 px-3 py-1">{flow.cumulativeCashFlow}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+
       {/* Fontes */}
       <section className="mt-4">
         <h2 className="text-sm font-bold mb-2">Fontes e limitações</h2>
@@ -243,6 +286,10 @@ export default function ResultPage({ params }: ResultPageProps) {
               Ponto mais próximo a {result.irradianceDistanceKm.toFixed(1)} km
             </li>
           )}
+          <li>Tarifa: {result.tariffSource}.</li>
+          <li>
+            Fio B a partir de 2029 é um cenário (100%), ainda não confirmado.
+          </li>
           <li>
             Estimativa educacional: não promete economia, retorno garantido ou
             precisão de fatura.

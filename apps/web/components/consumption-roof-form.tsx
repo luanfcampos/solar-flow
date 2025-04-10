@@ -118,6 +118,11 @@ export function ConsumptionRoofForm({
       return;
     }
 
+    if (hasArrayValue && monthlyValues.some((v) => !v || v.trim() === "")) {
+      setSubmitError("Preencha os 12 meses.");
+      return;
+    }
+
     const input: ConsumptionRoofInput = {
       monthlyConsumption: parsedConsumption,
       monthlyConsumptionValues: parsedValues,

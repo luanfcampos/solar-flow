@@ -4,7 +4,7 @@
  * assumption version, and persists the public simulation result.
  */
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import {
   sizeArray,
@@ -33,15 +33,20 @@ const DEFAULT_PR: PerformanceRatio = { value: 0.80, description: "System losses 
 /** Default calculation year (2025, non-leap). */
 const CALCULATION_YEAR = 2025;
 
-/** Default irradiance point (Viçosa, MG demonstration fixture). */
-const DEFAULT_IRRADIANCE: MonthlyIrradiance = {
-  daily: [5.4, 5.2, 5.0, 4.6, 4.2, 3.9, 4.1, 4.5, 4.9, 5.1, 5.3, 5.4],
-  source: "INPE/LABREN Atlas Brasileiro de Energia Solar - Demonstração",
-  version: "2017",
-  latitude: -20.7587,
-  longitude: -42.8666,
-  distanceKm: 0,
-};
+/** Farthest irradiation point accepted as representative of a site. */
+const MAX_IRRADIANCE_DISTANCE_KM = 50;
+
+const DEMO_TARIFF_SOURCE =
+  "Demonstração: valores fictícios (TE 0,50, TUSD 0,30 e Fio B 0,10 R$/kWh)";
+
+/** Great-circle distance between two coordinates, in km. */
+function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180;
+  const a =
+    Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lon2 - lon1) * rad) / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(a));
+}
 
 /** Single average consumption converted to 12 identical monthly values. */
 function toMonthlyArray(value: number | ReadonlyArray<number>): ReadonlyArray<number> {
@@ -76,26 +81,13 @@ export class SimulationsService {
       throw new NotFoundException("No active assumption version found");
     }
 
-    // 2. Resolve irradiance: nearest point to coordinates, or default fixture
-    let irradiance: MonthlyIrradiance;
-    if (dto.latitude !== undefined && dto.longitude !== undefined) {
-      const nearest = await this.prisma.irradiancePoint.findFirst({
-        orderBy: [],
-      });
-      if (nearest) {
-        irradiance = this.pointToIrradiance(nearest);
-      } else {
-        irradiance = DEFAULT_IRRADIANCE;
-      }
-    } else {
-      irradiance = DEFAULT_IRRADIANCE;
-    }
+    // 2. Resolve irradiance: nearest point within the accepted distance
+    const irradiance = await this.nearestIrradiance(dto.latitude, dto.longitude);
 
     // 3. Build the sizing input
     const connectionType = dto.connectionType as ConnectionType;
     const monthlyConsumption = toMonthlyArray(
-      dto.monthlyConsumption ??
-        (dto.monthlyConsumptionValues?.length ? dto.monthlyConsumptionValues[0] ?? 0 : 0)
+      dto.monthlyConsumptionValues ?? dto.monthlyConsumption ?? 0
     );
     const roof: RoofGeometry = {
       azimuth: dto.roof.azimuth,
@@ -121,6 +113,7 @@ export class SimulationsService {
     let tariffTe = new Decimal("0.5");
     let tariffTusd = new Decimal("0.3");
     let tariffFioB = new Decimal("0.1");
+    let tariffSource = DEMO_TARIFF_SOURCE;
     if (dto.distributorId) {
       const tariff = await this.prisma.tariff.findFirst({
         where: {
@@ -134,6 +127,7 @@ export class SimulationsService {
         tariffTe = new Decimal(tariff.te.toString());
         tariffTusd = new Decimal(tariff.tusd.toString());
         tariffFioB = new Decimal(tariff.fioB.toString());
+        tariffSource = `Tarifa cadastrada, vigente desde ${tariff.effectiveFrom.toISOString().slice(0, 10)}`;
       }
     }
 
@@ -201,6 +195,12 @@ export class SimulationsService {
         billing: billingResult,
         finance: projection,
         emissions,
+        irradiance: {
+          source: irradiance.source,
+          version: irradiance.version,
+          distanceKm: irradiance.distanceKm,
+        },
+        tariff: { source: tariffSource },
       },
       calculationVersion: `${assumption.version}-calc2`,
     };
@@ -209,7 +209,15 @@ export class SimulationsService {
       data: prismaData as any,
     });
 
-    return this.toDto(simulation, sizing, billingResult, projection, emissions, irradiance);
+    return this.toDto(simulation, {
+      sizing,
+      billing: billingResult,
+      finance: projection,
+      emissions,
+      irradiance,
+      tariff: { source: tariffSource },
+      consumption: monthlyConsumption,
+    });
   }
 
   /**
@@ -232,33 +240,39 @@ export class SimulationsService {
       throw new NotFoundException(`Simulation with public id "${publicId}" not found`);
     }
 
-    const results = simulation.results;
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    const sizing = (results as any)?.sizing ?? {};
+    const results = (simulation.results ?? {}) as any;
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    const billing = (results as any)?.billing ?? {};
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    const finance = (results as any)?.finance ?? {};
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    const emissions = (results as any)?.emissions ?? {};
+    const consumption = (simulation.monthlyConsumption as any)?.values ?? [];
 
-    const irradiance: MonthlyIrradiance = {
-      daily: DEFAULT_IRRADIANCE.daily,
-      source: simulation.distributor ? `Distributor ${simulation.distributor.codeANEEL}` : DEFAULT_IRRADIANCE.source,
-      version: DEFAULT_IRRADIANCE.version,
-      latitude: Number(simulation.latitude ?? DEFAULT_IRRADIANCE.latitude),
-      longitude: Number(simulation.longitude ?? DEFAULT_IRRADIANCE.longitude),
-      distanceKm: 0,
-    };
+    return this.toDto(simulation, { ...results, consumption });
+  }
 
-    return this.toDto(
-      simulation,
-      sizing,
-      billing,
-      finance,
-      emissions,
-      irradiance
-    );
+  private async nearestIrradiance(
+    latitude: number,
+    longitude: number,
+  ): Promise<MonthlyIrradiance> {
+    // Bounding box slightly larger than the accepted distance
+    const points = await this.prisma.irradiancePoint.findMany({
+      where: {
+        latitude: { gte: latitude - 0.6, lte: latitude + 0.6 },
+        longitude: { gte: longitude - 0.7, lte: longitude + 0.7 },
+      },
+    });
+    const nearest = points
+      .map((point) => ({
+        point,
+        km: distanceKm(latitude, longitude, Number(point.latitude), Number(point.longitude)),
+      }))
+      .sort((a, b) => a.km - b.km)[0];
+
+    if (!nearest || nearest.km > MAX_IRRADIANCE_DISTANCE_KM) {
+      throw new BadRequestException(
+        `Não há dados de irradiação a até ${MAX_IRRADIANCE_DISTANCE_KM} km deste ponto. ` +
+          "A base de demonstração cobre a região de Viçosa, MG.",
+      );
+    }
+    return { ...this.pointToIrradiance(nearest.point), distanceKm: nearest.km };
   }
 
   private pointToIrradiance(point: {
@@ -288,38 +302,48 @@ export class SimulationsService {
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
     simulation: any,
     /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    sizing: any,
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    billing: any,
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    finance: any,
-    /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-    emissions: any,
-    irradiance: MonthlyIrradiance
+    results: any,
   ): SimulationDto {
+    const sizing = results.sizing ?? {};
+    const billing = results.billing ?? {};
+    const finance = results.finance ?? {};
+    const emissions = results.emissions ?? {};
+    const money = (value: unknown): string =>
+      round2(new Decimal(String(value ?? 0)));
+
     return {
       publicId: simulation.publicId,
       calculationVersion: simulation.calculationVersion,
-      targetKwp: round2(new Decimal(sizing.targetKwp ?? 0)),
-      installedKwp: round2(new Decimal(sizing.installedKwp ?? 0)),
+      targetKwp: money(sizing.targetKwp),
+      installedKwp: money(sizing.installedKwp),
       modules: sizing.modules ?? 0,
-      requiredArea: round2(new Decimal(sizing.requiredArea ?? 0)),
-      availableArea: sizing.availableArea ? round2(new Decimal(sizing.availableArea)) : undefined,
+      requiredArea: money(sizing.requiredArea),
+      availableArea: sizing.availableArea ? money(sizing.availableArea) : undefined,
       fits: sizing.fits ?? true,
-      areaShortfall: sizing.areaShortfall ? round2(new Decimal(sizing.areaShortfall)) : undefined,
-      annualSpecificYield: round2(new Decimal(sizing.annualSpecificYield ?? 0)),
-      monthlyGeneration: (sizing.monthlyGeneration ?? []).map((g: string) => round2(new Decimal(g))),
-      annualGeneration: round2(new Decimal(sizing.annualGeneration ?? 0)),
-      annualTargetConsumption: round2(new Decimal(sizing.annualTargetConsumption ?? 0)),
-      totalInvestment: round2(new Decimal(finance.totalInvestment ?? 0)),
+      areaShortfall: sizing.areaShortfall ? money(sizing.areaShortfall) : undefined,
+      annualSpecificYield: money(sizing.annualSpecificYield),
+      monthlyGeneration: (sizing.monthlyGeneration ?? []).map(money),
+      annualGeneration: money(sizing.annualGeneration),
+      annualTargetConsumption: money(sizing.annualTargetConsumption),
+      monthlyConsumption: results.consumption ?? [],
+      totalInvestment: money(finance.totalInvestment),
       simplePaybackYear: finance.simplePaybackYear ?? null,
-      npv: round2(new Decimal(finance.npv ?? 0)),
+      discountedPaybackYear: finance.discountedPaybackYear ?? null,
+      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
+      cashFlows: (finance.cashFlows ?? []).map((flow: any) => ({
+        year: flow.year,
+        netCashFlow: money(flow.netCashFlow),
+        cumulativeCashFlow: money(flow.cumulativeCashFlow),
+      })),
+      npv: money(finance.npv),
       irr: finance.irr ? Number(finance.irr) : null,
-      firstYearSavings: round2(new Decimal(billing.savings ?? 0)),
-      annualAvoidedEmissions: round2(new Decimal(emissions.annualAvoided ?? 0)),
-      irradianceSource: irradiance.source,
-      irradianceVersion: irradiance.version,
-      irradianceDistanceKm: irradiance.distanceKm,
+      firstYearSavings: money(billing.savings),
+      annualAvoidedEmissions: money(emissions.annualAvoided),
+      cumulativeAvoidedEmissions: money(emissions.cumulativeAvoided),
+      tariffSource: results.tariff?.source ?? "Não registrada",
+      irradianceSource: results.irradiance?.source ?? "Não registrada",
+      irradianceVersion: results.irradiance?.version ?? "",
+      irradianceDistanceKm: results.irradiance?.distanceKm ?? 0,
     };
   }
 }

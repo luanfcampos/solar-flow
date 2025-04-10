@@ -18,6 +18,7 @@ export interface SimulationCalcData {
   annualAvoidedEmissions: number;
   irradianceSource: string;
   irradianceVersion: string;
+  tariffSource: string;
   monthlyGeneration: ReadonlyArray<number>;
 }
 

@@ -37,6 +37,7 @@ const pdfData: ProposalPDFData = {
     annualAvoidedEmissions: 0.57,
     irradianceSource: "INPE/LABREN",
     irradianceVersion: "2017",
+    tariffSource: "Demonstração",
     monthlyGeneration: [450, 420, 400, 380, 350, 320, 340, 380, 420, 450, 470, 460],
   },
   assumptions: {

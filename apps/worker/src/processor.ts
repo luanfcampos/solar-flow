@@ -46,6 +46,8 @@ interface RawResults {
   billing?: { savings?: unknown };
   finance?: RawFinance;
   emissions?: { annualAvoided?: unknown };
+  irradiance?: { source?: string; version?: string };
+  tariff?: { source?: string };
 }
 
 interface ProposalShape {
@@ -142,8 +144,9 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
       irr: finance.irr == null ? null : Number(finance.irr),
       simplePaybackYear: finance.simplePaybackYear == null ? null : Number(finance.simplePaybackYear),
       annualAvoidedEmissions: Number(emissions.annualAvoided ?? 0),
-      irradianceSource: "Não informado",
-      irradianceVersion: "",
+      irradianceSource: results.irradiance?.source ?? "Não registrada",
+      irradianceVersion: results.irradiance?.version ?? "",
+      tariffSource: results.tariff?.source ?? "Não registrada",
       monthlyGeneration,
     },
     assumptions: {

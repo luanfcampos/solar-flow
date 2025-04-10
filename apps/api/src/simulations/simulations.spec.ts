@@ -106,6 +106,41 @@ describe("Simulations (e2e)", () => {
     });
   });
 
+  describe("Consumption and location", () => {
+    const base = {
+      latitude: -20.7587,
+      longitude: -42.8666,
+      connectionType: "monofasico",
+      roof: { azimuth: 0, tilt: 20 },
+    };
+    const post = (body: object) =>
+      request(app.getHttpServer()).post("/v1/simulations").send({ ...base, ...body });
+
+    it("uses all twelve monthly values", async () => {
+      const values = [100, 200, 300, 400, 500, 600, 100, 200, 300, 400, 500, 600];
+      const response = await post({ monthlyConsumptionValues: values }).expect(201);
+      expect(response.body.monthlyConsumption).toEqual(values);
+      // (soma 4200) - 12 × 30 de disponibilidade
+      expect(response.body.annualTargetConsumption).toBe("3840.00");
+      expect(response.body.cashFlows).toHaveLength(26);
+      expect(response.body.tariffSource).toContain("Demonstração");
+
+      const reopened = await request(app.getHttpServer())
+        .get(`/v1/simulations/${response.body.publicId}`)
+        .expect(200);
+      expect(reopened.body).toEqual(response.body);
+    });
+
+    it("rejects incomplete or negative monthly values", async () => {
+      await post({ monthlyConsumptionValues: [100, 200] }).expect(400);
+      await post({ monthlyConsumptionValues: [...Array(11).fill(100), -1] }).expect(400);
+    });
+
+    it("rejects a site without nearby irradiation data", async () => {
+      await post({ latitude: -3.119, longitude: -60.0217, monthlyConsumption: 300 }).expect(400);
+    });
+  });
+
   describe("GET /v1/simulations/{id}", () => {
     it("should reopen the frozen simulation by public ID", async () => {
       expect(simulationPublicId).toBeDefined();

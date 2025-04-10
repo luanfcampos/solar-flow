@@ -35,6 +35,11 @@ export interface SimulationDto {
   irr: number | null;
   firstYearSavings: string;
   annualAvoidedEmissions: string;
+  monthlyConsumption: ReadonlyArray<number>;
+  discountedPaybackYear: number | null;
+  cashFlows: ReadonlyArray<{ year: number; netCashFlow: string; cumulativeCashFlow: string }>;
+  cumulativeAvoidedEmissions: string;
+  tariffSource: string;
   irradianceSource: string;
   irradianceVersion: string;
   irradianceDistanceKm: number;
@@ -48,7 +53,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`API error ${res.status}: ${text}`);
+    let message = `Erro ${res.status} na API.`;
+    try {
+      const body = JSON.parse(text) as { message?: string | string[] };
+      if (body.message) message = String(body.message);
+    } catch {
+      // resposta sem JSON
+    }
+    throw new Error(message);
   }
   return (await res.json()) as T;
 }
@@ -62,8 +74,8 @@ export async function listDistributors(uf?: string): Promise<DistributorDto[]> {
 /** Input for creating a simulation. */
 export interface CreateSimulationInput {
   cep?: string;
-  latitude?: number;
-  longitude?: number;
+  latitude: number;
+  longitude: number;
   distributorId?: string;
   connectionType: "monofasico" | "bifasico" | "trifasico";
   monthlyConsumption?: number;

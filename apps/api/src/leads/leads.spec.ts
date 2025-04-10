@@ -183,6 +183,8 @@ describe("Leads (e2e)", () => {
       const response = await request(app.getHttpServer())
         .post("/v1/simulations")
         .send({
+          latitude: -20.7587,
+          longitude: -42.8666,
           connectionType: "monofasico",
           monthlyConsumption: 250,
           roof: { azimuth: 0, tilt: 20 },

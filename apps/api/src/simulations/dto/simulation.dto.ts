@@ -6,6 +6,8 @@
 
 import { Type } from "class-transformer";
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsIn,
   IsInt,
@@ -59,15 +61,17 @@ export class CreateSimulationDto {
   @IsString()
   cep?: string;
 
-  /** Latitude of the site (optional, required if longitude is provided) */
-  @IsOptional()
+  /** Latitude of the site */
   @IsNumber()
-  latitude?: number;
+  @Min(-90)
+  @Max(90)
+  latitude!: number;
 
-  /** Longitude of the site (optional, required if latitude is provided) */
-  @IsOptional()
+  /** Longitude of the site */
   @IsNumber()
-  longitude?: number;
+  @Min(-180)
+  @Max(180)
+  longitude!: number;
 
   /** Distributor UUID (optional, resolved from CEP if not provided) */
   @IsOptional()
@@ -87,8 +91,10 @@ export class CreateSimulationDto {
   /** Twelve monthly consumption values in kWh (alternative to single value) */
   @IsOptional()
   @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => Number)
+  @ArrayMinSize(12)
+  @ArrayMaxSize(12)
+  @IsNumber({}, { each: true })
+  @Min(0, { each: true })
   monthlyConsumptionValues?: ReadonlyArray<number>;
 
   /** Roof geometry */
@@ -143,6 +149,16 @@ export class SimulationDto {
   firstYearSavings!: string;
   /** Annual avoided emissions (tCO₂) */
   annualAvoidedEmissions!: string;
+  /** Monthly consumption used in the calculation (kWh) */
+  monthlyConsumption!: ReadonlyArray<number>;
+  /** Discounted payback year, or null if not reached */
+  discountedPaybackYear: number | null = null;
+  /** Yearly cash flow (R$); year 0 is the investment */
+  cashFlows!: ReadonlyArray<{ year: number; netCashFlow: string; cumulativeCashFlow: string }>;
+  /** Avoided emissions over the analysis period (tCO₂) */
+  cumulativeAvoidedEmissions!: string;
+  /** Tariff used; fictitious values are labelled "Demonstração" */
+  tariffSource!: string;
   /** Source of irradiance data */
   irradianceSource!: string;
   /** Version of irradiance data */

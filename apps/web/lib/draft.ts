@@ -106,13 +106,13 @@ export function draftToConsumptionRoofInput(
 /** Extrai os dados de localização do rascunho. */
 export function draftToLocation(draft: SimulationDraft | null) {
   if (!draft) {
-    return { cep: "", uf: "", latitude: -20.7587, longitude: -42.8666, distributor: null };
+    return { cep: "", uf: "", latitude: undefined, longitude: undefined, distributor: null };
   }
   return {
     cep: draft.cep ?? "",
     uf: draft.uf ?? "",
-    latitude: draft.latitude ?? -20.7587,
-    longitude: draft.longitude ?? -42.8666,
+    latitude: draft.latitude,
+    longitude: draft.longitude,
     distributor: draft.distributor ?? null,
   };
 }
