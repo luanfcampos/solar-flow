@@ -39,11 +39,25 @@ describe("Auth (e2e)", () => {
     app.setGlobalPrefix("v1");
 
     prisma = app.get(PrismaService);
+    // Permite simular IPs distintos no teste de limite de tentativas.
+    app.getHttpAdapter().getInstance().set("trust proxy", true);
     await app.init();
 
     // Limpa tokens de refresh para isolar os testes de rotação/reuso.
     await prisma.refreshToken.deleteMany();
   });
+
+  const post = (route: string) => request(app.getHttpServer()).post(`/v1/auth/${route}`);
+  const cookieOf = (response: request.Response): string =>
+    (response.headers["set-cookie"] as unknown as string[])
+      .find((c) => c.startsWith("refresh_token="))!
+      .split(";")[0]!;
+  const login = async (): Promise<string> =>
+    cookieOf(
+      await post("login")
+        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" })
+        .expect(200),
+    );
 
   afterAll(async () => {
     await prisma?.$disconnect();
@@ -65,44 +79,63 @@ describe("Auth (e2e)", () => {
       expect(setCookie.some((c) => c.includes("HttpOnly"))).toBe(true);
     });
 
-    it("should return 403 for wrong password", async () => {
-      await request(app.getHttpServer())
-        .post("/v1/auth/login")
+    it("should answer the same 401 for wrong password and unknown email", async () => {
+      const wrong = await post("login")
         .send({ email: "vendedor@solarflow.demo", password: "senha-errada" })
-        .expect(403);
+        .expect(401);
+      const unknown = await post("login")
+        .send({ email: "nao-existe@solarflow.demo", password: "qualquer-senha" })
+        .expect(401);
+      expect(unknown.body.message).toBe(wrong.body.message);
     });
 
-    it("should return 404 for non-existent user", async () => {
-      await request(app.getHttpServer())
-        .post("/v1/auth/login")
-        .send({ email: "nao-existe@solarflow.demo", password: "qualquer-senha" })
-        .expect(404);
+    it("should block an IP after repeated failures", async () => {
+      const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+      const attempt = () =>
+        post("login")
+          .set("X-Forwarded-For", ip)
+          .send({ email: "nao-existe@solarflow.demo", password: "qualquer-senha" });
+      for (let i = 0; i < 10; i++) await attempt().expect(401);
+      await attempt().expect(429);
     });
   });
 
   describe("POST /v1/auth/refresh", () => {
-    it("should return 403 for invalid refresh token", async () => {
-      await request(app.getHttpServer())
-        .post("/v1/auth/refresh")
-        .send({ refreshToken: "token-invalido" })
-        .expect(403);
+    const refresh = (cookie: string) => post("refresh").set("Cookie", cookie);
+
+    it("should reject a missing or invalid cookie", async () => {
+      await post("refresh").expect(401);
+      await refresh("refresh_token=token-invalido").expect(403);
+    });
+
+    it("should rotate and revoke the whole family on reuse", async () => {
+      const first = await login();
+      const second = cookieOf(await refresh(first).expect(200));
+      expect(second).not.toBe(first);
+      await refresh(first).expect(403);
+      await refresh(second).expect(403);
+    });
+
+    it("should let only one of two concurrent refreshes succeed", async () => {
+      const cookie = await login();
+      const results = await Promise.all([refresh(cookie), refresh(cookie)]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 403]);
+      await refresh(cookieOf(results.find((r) => r.status === 200)!)).expect(403);
+    });
+
+    it("should reject a foreign origin", async () => {
+      const cookie = await login();
+      await refresh(cookie).set("Origin", "http://malicioso.example").expect(403);
+      await refresh(cookie).set("Origin", "http://localhost:3000").expect(200);
     });
   });
 
   describe("POST /v1/auth/logout", () => {
-    it("should revoke the refresh token and clear the cookie", async () => {
-      const loginResponse = await request(app.getHttpServer())
-        .post("/v1/auth/login")
-        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
-      const cookies = loginResponse.headers["set-cookie"] as string[];
-      const token = cookies.find((c) => c.startsWith("refresh_token="))!.split(";")[0].split("=")[1];
-
-      const logoutResponse = await request(app.getHttpServer())
-        .post("/v1/auth/logout")
-        .send({ refreshToken: token })
-        .expect(200);
-
-      expect(logoutResponse.body.message).toBeDefined();
+    it("should revoke the session and clear the cookie", async () => {
+      const cookie = await login();
+      const response = await post("logout").set("Cookie", cookie).expect(200);
+      expect(cookieOf(response)).toBe("refresh_token=");
+      await post("refresh").set("Cookie", cookie).expect(403);
     });
   });
 

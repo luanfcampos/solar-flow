@@ -63,6 +63,15 @@ export class RateLimiterService implements OnModuleDestroy {
     }
   }
 
+  /** Devolve uma cota consumida, quando a requisição não deve contar. */
+  async refund(ip: string): Promise<void> {
+    try {
+      await this.redis.decr(`${this.keyPrefix}${ip}`);
+    } catch (err) {
+      this.logger.warn(`Rate limiter indisponível: ${err}`);
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.redis.quit();
   }

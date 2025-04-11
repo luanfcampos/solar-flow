@@ -10,6 +10,7 @@ import { ConfigModule, ConfigService } from "@nestjs/config";
 import { AuthService } from "./auth.service";
 import { AuthController } from "./auth.controller";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { RateLimiterService } from "../common/rate-limiter/rate-limiter.service";
 
 @Module({
   imports: [
@@ -26,7 +27,7 @@ import { JwtAuthGuard } from "./guards/jwt-auth.guard";
       inject: [ConfigService],
     }),
   ],
-  providers: [AuthService, JwtAuthGuard],
+  providers: [AuthService, JwtAuthGuard, RateLimiterService],
   controllers: [AuthController],
   exports: [AuthService, JwtAuthGuard],
 })

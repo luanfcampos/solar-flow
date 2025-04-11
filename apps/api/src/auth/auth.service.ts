@@ -6,14 +6,16 @@
 
 import {
   Injectable,
-  NotFoundException,
   ForbiddenException,
+  UnauthorizedException,
   Logger,
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { PrismaService } from "../prisma/prisma.service";
 import { ConfigService } from "@nestjs/config";
+import type { Prisma } from "@prisma/client";
 import * as argon2 from "argon2";
+import { randomUUID } from "node:crypto";
 
 /** Refresh token expira em 7 dias. */
 const REFRESH_TTL_DAYS = 7;
@@ -24,9 +26,13 @@ interface TokenPayload {
   role: string;
 }
 
+/** Payload do refresh token: `jti` é o id do registro armazenado. */
+type RefreshPayload = TokenPayload & { jti: string };
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
+  private dummyHash?: Promise<string>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -57,49 +63,52 @@ export class AuthService {
 
   /**
    * Emite um par de tokens (access + refresh) para o usuário informado.
-   * Armazena o hash do refresh token com família, expiração e sem revogação.
+   * Armazena o hash do refresh token com família e expiração.
    *
    * @param userId - UUID do usuário
    * @param email - Email do usuário
    * @param role - Papel do usuário (sales ou admin)
-   * @returns Access token e refresh token (texto puro, apenas na criação)
+   * @param family - Família de rotação; nova quando omitida (login)
+   * @param db - Cliente Prisma ou transação em andamento
+   * @returns Tokens em texto puro e o id do registro criado
    */
   async issueTokens(
     userId: string,
     email: string,
     role: string,
-  ): Promise<{ accessToken: string; refreshToken: string }> {
+    family: string = randomUUID(),
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<{ id: string; accessToken: string; refreshToken: string }> {
     const payload: TokenPayload = { sub: userId, email, role };
-    const secret = this.config.get<string>("refreshTokenSecret") ?? "";
+    const id = randomUUID();
     const accessToken = this.jwt.sign(payload, {
       secret: this.config.get<string>("jwtSecret") ?? "",
       expiresIn: this.config.get<string>("jwtExpiresIn") ?? "15m",
     });
-    const refreshToken = this.jwt.sign(payload, {
-      secret,
-      expiresIn: `${REFRESH_TTL_DAYS}d`,
-    });
+    const refreshToken = this.jwt.sign(
+      { ...payload, jti: id },
+      {
+        secret: this.config.get<string>("refreshTokenSecret") ?? "",
+        expiresIn: `${REFRESH_TTL_DAYS}d`,
+      },
+    );
 
-    const tokenHash = await this.hashPassword(refreshToken);
-    const family = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
-
-    await this.prisma.refreshToken.create({
+    await db.refreshToken.create({
       data: {
+        id,
         userId,
-        tokenHash,
+        tokenHash: await this.hashPassword(refreshToken),
         family,
-        revoked: false,
-        expiresAt,
+        expiresAt: new Date(Date.now() + REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000),
       },
     });
 
-    return { accessToken, refreshToken };
+    return { id, accessToken, refreshToken };
   }
 
   /**
-   * Autentica o usuário por email e senha.
-   * Lança NotFoundException se o usuário não existir e ForbiddenException se a senha estiver incorreta.
+   * Autentica o usuário por email e senha. A resposta é a mesma para email
+   * inexistente e senha incorreta, para não revelar quais contas existem.
    *
    * @param email - Email do usuário
    * @param password - Senha em texto plano
@@ -107,13 +116,14 @@ export class AuthService {
    */
   async validateUser(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) {
-      throw new NotFoundException("Usuário não encontrado");
-    }
-
-    const passwordValid = await this.verifyPassword(password, user.passwordHash);
-    if (!passwordValid) {
-      throw new ForbiddenException("Credenciais inválidas");
+    // Sem usuário, verifica contra um hash descartável para igualar o tempo.
+    this.dummyHash ??= this.hashPassword(randomUUID());
+    const passwordValid = await this.verifyPassword(
+      password,
+      user?.passwordHash ?? (await this.dummyHash),
+    );
+    if (!user || !passwordValid) {
+      throw new UnauthorizedException("Credenciais inválidas");
     }
 
     return { id: user.id, email: user.email, role: user.role };
@@ -132,97 +142,82 @@ export class AuthService {
   }
 
   /**
-   * Rotaciona o refresh token.
-   * Valida a assinatura JWT do refresh token, encontra o registro do usuário
-   * pelo hash (comparando com argon2.verify, pois o hash não é determinístico),
-   * verifica expiração e revogação. Em caso de reuso de token de uma família
-   * já revogada, revoga toda a família e lança ForbiddenException. Caso
-   * contrário, revoga o token atual e emite um novo par com nova família
-   * (rotação transacional).
+   * Rotaciona o refresh token: revoga o atual e cria o sucessor na mesma
+   * família, em uma única transação. O reuso de um token já rotacionado,
+   * inclusive em duas chamadas simultâneas, revoga a família inteira.
    *
    * @param refreshToken - Refresh token texto puro enviado pelo cliente
    * @returns Novo access token e novo refresh token
    */
   async rotate(refreshToken: string) {
-    const secret = this.config.get<string>("refreshTokenSecret") ?? "";
-    let payload: TokenPayload;
-    try {
-      payload = this.jwt.verify(refreshToken, { secret }) as TokenPayload;
-    } catch {
+    const stored = await this.findSession(refreshToken);
+    if (!stored || stored.record.expiresAt < new Date()) {
       throw new ForbiddenException("Refresh token inválido ou expirado");
     }
+    const { record, payload } = stored;
 
-    const now = new Date();
-    const candidates = await this.prisma.refreshToken.findMany({
-      where: {
-        userId: payload.sub,
-        revoked: false,
-        expiresAt: { gte: now },
-      },
-    });
-
-    let stored: (typeof candidates)[number] | null = null;
-    for (const candidate of candidates) {
-      if (await this.verifyPassword(refreshToken, candidate.tokenHash)) {
-        stored = candidate;
-        break;
-      }
-    }
-
-    if (!stored) {
-      // Reuso detectado: revoga toda a família e nega o acesso.
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: payload.sub, revoked: false },
+    const next = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.refreshToken.updateMany({
+        where: { id: record.id, revoked: false },
         data: { revoked: true },
       });
-      this.logger.warn("Reuso de refresh token detectado, família revogada", {
-        userId: payload.sub,
+      if (count === 0) return null;
+      const issued = await this.issueTokens(
+        payload.sub,
+        payload.email,
+        payload.role,
+        record.family,
+        tx,
+      );
+      await tx.refreshToken.update({
+        where: { id: record.id },
+        data: { replacedById: issued.id },
       });
+      return issued;
+    });
+
+    if (!next) {
+      // Fora da transação, para que a revogação não seja desfeita pelo erro.
+      await this.revokeFamily(record.family);
+      this.logger.warn(`Reuso de refresh token, sessão revogada: ${payload.sub}`);
       throw new ForbiddenException("Refresh token reutilizado, sessão encerrada");
     }
 
-    // Rotação: revoga o token atual e emite um novo par.
-    await this.prisma.$transaction([
-      this.prisma.refreshToken.update({
-        where: { id: stored.id },
-        data: { revoked: true },
-      }),
-    ]);
-
-    return this.issueTokens(payload.sub, payload.email, payload.role);
+    return next;
   }
 
   /**
-   * Encerra a sessão: revoga o refresh token informado.
+   * Encerra a sessão: revoga a família do refresh token informado.
    *
    * @param refreshToken - Refresh token texto puro
    */
   async logout(refreshToken: string): Promise<void> {
-    const secret = this.config.get<string>("refreshTokenSecret") ?? "";
-    let payload: TokenPayload;
+    const stored = await this.findSession(refreshToken);
+    if (stored) await this.revokeFamily(stored.record.family);
+  }
+
+  /** Localiza o registro de um refresh token com assinatura válida. */
+  private async findSession(refreshToken: string) {
+    let payload: RefreshPayload;
     try {
-      payload = this.jwt.verify(refreshToken, { secret }) as TokenPayload;
+      payload = this.jwt.verify(refreshToken, {
+        secret: this.config.get<string>("refreshTokenSecret") ?? "",
+      }) as RefreshPayload;
     } catch {
-      return; // Token inválido: nada a revogar.
+      return null;
     }
+    if (!payload.jti) return null;
+    const record = await this.prisma.refreshToken.findUnique({ where: { id: payload.jti } });
+    if (!record || !(await this.verifyPassword(refreshToken, record.tokenHash))) {
+      return null;
+    }
+    return { record, payload };
+  }
 
-    const now = new Date();
-    const candidates = await this.prisma.refreshToken.findMany({
-      where: {
-        userId: payload.sub,
-        revoked: false,
-        expiresAt: { gte: now },
-      },
+  private async revokeFamily(family: string): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { family, revoked: false },
+      data: { revoked: true },
     });
-
-    for (const candidate of candidates) {
-      if (await this.verifyPassword(refreshToken, candidate.tokenHash)) {
-        await this.prisma.refreshToken.update({
-          where: { id: candidate.id },
-          data: { revoked: true },
-        });
-        break;
-      }
-    }
   }
 }
