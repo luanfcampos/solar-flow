@@ -56,6 +56,15 @@ async function bootstrap(): Promise<void> {
     credentials: true,
   });
 
+  // Security headers
+  app.disable("x-powered-by");
+  app.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+  });
+
   // Global prefix
   app.setGlobalPrefix("v1");
 
@@ -88,7 +97,7 @@ async function bootstrap(): Promise<void> {
   });
 
   const port = config.port;
-  await app.listen(port);
+  await app.listen(port, config.host);
 
   pinoLogger.log(`SolarFlow API rodando na porta ${port}`, "Bootstrap");
   pinoLogger.log(`Ambiente: ${config.nodeEnv}`, "Bootstrap");

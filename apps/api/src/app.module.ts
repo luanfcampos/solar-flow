@@ -26,12 +26,8 @@ import { TariffsModule } from "./tariffs/tariffs.module";
       envFilePath: ".env",
       load: [configuration],
       validate: (env) => {
-        const schemaKeys = [
-          "PORT", "NODE_ENV", "API_URL", "DATABASE_URL", "REDIS_URL",
-          "JWT_SECRET", "JWT_EXPIRES_IN", "REFRESH_TOKEN_SECRET",
-          "ALLOWED_ORIGINS", "LOG_LEVEL", "AWS_REGION", "AWS_S3_BUCKET",
-          "AWS_SES_REGION", "AWS_SES_FROM_EMAIL", "TURNSTILE_SECRET_KEY", "SENTRY_DSN",
-        ];
+        // Derivadas do schema: o Nest só repassa o que a validação devolve.
+        const schemaKeys = Object.keys(validationSchema.describe()["keys"] ?? {});
         const filteredEnv: Record<string, string> = {};
         for (const key of schemaKeys) {
           if (env[key] !== undefined) {

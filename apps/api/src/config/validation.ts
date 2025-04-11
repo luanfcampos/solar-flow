@@ -8,11 +8,13 @@ import * as Joi from "joi";
 
 export const validationSchema = Joi.object({
   PORT: Joi.number().port().default(3333),
+  HOST: Joi.string().default("127.0.0.1"),
   NODE_ENV: Joi.string()
     .valid("development", "production", "test")
     .default("development"),
   API_URL: Joi.string().uri().default("http://localhost:3333"),
   WEB_URL: Joi.string().uri().default("http://localhost:3000"),
+  STORAGE_PRIVATE_DIR: Joi.string().allow("").optional(),
   DATABASE_URL: Joi.string().uri().required(),
   REDIS_URL: Joi.string().uri().default("redis://localhost:6379"),
   JWT_SECRET: Joi.string().min(32).required(),

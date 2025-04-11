@@ -6,6 +6,7 @@
 
 export interface AppConfig {
   port: number;
+  host: string;
   nodeEnv: string;
   apiUrl: string;
   webUrl: string;
@@ -39,6 +40,7 @@ export const configuration = (): AppConfig => {
 
   return {
     port: parseInt(env("PORT", "3333") ?? "3333", 10),
+    host: env("HOST", "127.0.0.1") ?? "127.0.0.1",
     nodeEnv: env("NODE_ENV", "development") ?? "development",
     apiUrl: env("API_URL", "http://localhost:3333") ?? "http://localhost:3333",
     webUrl: env("WEB_URL", "http://localhost:3000") ?? "http://localhost:3000",
