@@ -8,6 +8,7 @@
 import {
   Controller,
   Get,
+  NotFoundException,
   Post,
   Param,
   UseGuards,
@@ -45,7 +46,7 @@ export class AdminJobsController {
   async retry(@Param("id") id: string) {
     const retried = await this.queueService.retryFailedJob(id);
     if (!retried) {
-      throw new Error(`Job "${id}" não encontrado ou não está em estado de falha`);
+      throw new NotFoundException(`Job "${id}" não encontrado ou não está em estado de falha`);
     }
     return { id, retried: true };
   }

@@ -4,18 +4,45 @@
  * status de um lead (novo, contatado, proposta enviada, fechado).
  */
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from "@nestjs/common";
+import { removeProposalFiles } from "./retention-files";
 import { PrismaService } from "../prisma/prisma.service";
 import { ListLeadsQueryDto } from "./dto/list-leads-query.dto";
 import { UpdateLeadStatusDto } from "./dto/update-lead-status.dto";
 import { AuditService } from "./audit.service";
 
 @Injectable()
-export class AdminService {
+export class AdminService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(AdminService.name);
+  private retentionTimer?: NodeJS.Timeout;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
   ) {}
+
+  /** Aplica a retenção ao iniciar e uma vez por dia. */
+  onModuleInit(): void {
+    if (process.env["NODE_ENV"] === "test") return;
+    const run = (): void => {
+      this.enforceLeadRetention().catch((err: unknown) =>
+        this.logger.error(`Falha na rotina de retenção: ${String(err)}`),
+      );
+    };
+    run();
+    this.retentionTimer = setInterval(run, 24 * 60 * 60 * 1000);
+    this.retentionTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.retentionTimer);
+  }
 
   /**
    * Lista leads com busca por texto, filtro de status e paginação.
@@ -121,8 +148,8 @@ export class AdminService {
 
   /**
    * Rotina de retenção de leads: remove leads acima do prazo de retenção
-   * (retentionUntil) e anonimiza dados pessoais residuais de propostas e
-   * arquivos associados. Política de demo: 12 meses.
+   * (retentionUntil), suas propostas e os arquivos com dados pessoais.
+   * Política de demo: 12 meses.
    *
    * @returns Quantidade de leads removidos
    */
@@ -130,10 +157,14 @@ export class AdminService {
     const now = new Date();
     const expired = await this.prisma.lead.findMany({
       where: { retentionUntil: { lt: now } },
-      select: { id: true, email: true, name: true, phone: true },
+      select: { id: true, email: true, proposals: { select: { id: true } } },
     });
 
-    // Remove propostas associadas primeiro (devido à chave estrangeira).
+    // Arquivos primeiro: se falharem, a próxima execução tenta de novo.
+    await removeProposalFiles(
+      expired.flatMap((lead) => lead.proposals.map((proposal) => proposal.id)),
+      expired.map((lead) => lead.email),
+    );
     const expiredLeadIds = expired.map((l) => l.id);
     if (expiredLeadIds.length) {
       await this.prisma.proposal.deleteMany({

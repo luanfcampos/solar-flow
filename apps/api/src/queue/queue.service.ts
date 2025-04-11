@@ -164,19 +164,20 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
   async getFailedJobs(): Promise<Array<{
     id: string;
     name: string;
-    failedAt: Date;
+    failedAt: Date | null;
     attempts: number;
     errorMessage?: string;
-    stack?: string;
   }>> {
     const failed = await this.proposals.getFailed();
     return failed.map((job) => ({
-      id: job.id,
+      id: job.id ?? "",
       name: job.name,
-      failedAt: job.failedAt ?? new Date(),
-      attempts: job.attempts,
-      errorMessage: job.errorMessage?.slice(0, 500),
-      stack: job.stacktrace?.slice(0, 1000),
+      failedAt: job.finishedOn ? new Date(job.finishedOn) : null,
+      attempts: job.attemptsMade,
+      // Sem stack; endereços de e-mail são ocultados.
+      errorMessage: job.failedReason
+        ?.replace(/[^\s@<>]+@[^\s@<>]+/g, "[e-mail]")
+        .slice(0, 500),
     }));
   }
 

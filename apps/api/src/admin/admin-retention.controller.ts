@@ -28,8 +28,8 @@ export class AdminRetentionController {
     summary:
       "Executa a rotina de retenção: exclui leads acima do prazo de retenção",
     description:
-      "Remove leads cuja data de retenção (retentionUntil) já expirou e anonimiza "
-      + "dados pessoais residuais. Política de demo: 12 meses.",
+      "Remove leads cuja data de retenção (retentionUntil) já expirou, com suas "
+      + "propostas e arquivos. Política de demo: 12 meses.",
   })
   @ApiResponse({ status: 200, description: "Rotina executada com quantidade removida" })
   @ApiResponse({ status: 401, description: "Não autenticado" })
