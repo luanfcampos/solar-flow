@@ -74,6 +74,8 @@ jobs:
       REDIS_URL: redis://localhost:6379
       JWT_SECRET: ci-test-only-jwt-secret-0000000000
       REFRESH_TOKEN_SECRET: ci-test-only-refresh-secret-000000
+      SEED_VENDOR_PASSWORD: ci-test-only-vendor-password
+      SEED_ADMIN_PASSWORD: ci-test-only-admin-password
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

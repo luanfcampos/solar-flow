@@ -55,7 +55,7 @@ describe("Auth (e2e)", () => {
   const login = async (): Promise<string> =>
     cookieOf(
       await post("login")
-        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" })
+        .send({ email: "vendedor@solarflow.demo", password: process.env["SEED_VENDOR_PASSWORD"] })
         .expect(200),
     );
 
@@ -68,7 +68,7 @@ describe("Auth (e2e)", () => {
     it("should issue access token and set refresh cookie for valid credentials", async () => {
       const response = await request(app.getHttpServer())
         .post("/v1/auth/login")
-        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" })
+        .send({ email: "vendedor@solarflow.demo", password: process.env["SEED_VENDOR_PASSWORD"] })
         .expect(200);
 
       expect(response.body.accessToken).toBeDefined();
@@ -141,8 +141,8 @@ describe("Auth (e2e)", () => {
 
   describe("Password hashing", () => {
     it("should hash demo passwords with argon2id and match on verify", async () => {
-      const hash = await argon2.hash("solarflow-demo-vendor-2025", { type: argon2.argon2id });
-      expect(await argon2.verify(hash, "solarflow-demo-vendor-2025")).toBe(true);
+      const hash = await argon2.hash("senha-ficticia-de-teste", { type: argon2.argon2id });
+      expect(await argon2.verify(hash, "senha-ficticia-de-teste")).toBe(true);
       expect(await argon2.verify(hash, "senha-errada")).toBe(false);
     });
   });
@@ -155,7 +155,7 @@ describe("Auth (e2e)", () => {
     it("should return the authenticated user with a valid access token", async () => {
       const loginResponse = await request(app.getHttpServer())
         .post("/v1/auth/login")
-        .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" });
+        .send({ email: "vendedor@solarflow.demo", password: process.env["SEED_VENDOR_PASSWORD"] });
       const accessToken = loginResponse.body.accessToken;
 
       const response = await request(app.getHttpServer())

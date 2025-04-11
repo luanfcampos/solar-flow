@@ -95,4 +95,4 @@ pnpm dev
 
 A proposta é enviada por e-mail com um link válido por sete dias. `WEB_URL` define o endereço usado nesse link.
 
-Sem AWS configurada, os PDFs ficam em um diretório `private/` e os e-mails vão para uma caixa de saída local, sem envio real. O `seed` cria os usuários de demonstração `vendedor@solarflow.demo` e `admin@solarflow.demo`, com senhas definidas em `packages/database/prisma/seed.ts`.
+Sem AWS configurada, os PDFs ficam em um diretório `private/` e os e-mails vão para uma caixa de saída local, sem envio real. O `seed` cria os usuários de demonstração `vendedor@solarflow.demo` e `admin@solarflow.demo`, com as senhas informadas em `SEED_VENDOR_PASSWORD` e `SEED_ADMIN_PASSWORD` (mínimo de 12 caracteres). Sem essas variáveis, os usuários não são criados.

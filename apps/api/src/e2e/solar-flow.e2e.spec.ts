@@ -116,7 +116,7 @@ describe("SolarFlow E2E (Viçosa, MG)", () => {
     // 5. Login como vendedor para consultar o status.
     const loginResponse = await request(app.getHttpServer())
       .post("/v1/auth/login")
-      .send({ email: "vendedor@solarflow.demo", password: "solarflow-demo-vendor-2025" })
+      .send({ email: "vendedor@solarflow.demo", password: process.env["SEED_VENDOR_PASSWORD"] })
       .expect(200);
 
     const accessToken = loginResponse.body.accessToken;

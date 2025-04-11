@@ -73,30 +73,26 @@ async function main() {
     },
   });
 
-  // 4. Create demo users (vendor and admin). Passwords are demo fixtures only,
-  // hashed with argon2id. No hard-coded secrets are kept in plain text.
-  const vendorPasswordHash = await hashPassword("solarflow-demo-vendor-2025");
-  const adminPasswordHash = await hashPassword("solarflow-demo-admin-2025");
+  // 4. Demo users. Passwords come from the environment and are never printed;
+  // without them the user is not created.
+  const demoUsers = [
+    { email: "vendedor@solarflow.demo", role: "sales", variable: "SEED_VENDOR_PASSWORD" },
+    { email: "admin@solarflow.demo", role: "admin", variable: "SEED_ADMIN_PASSWORD" },
+  ] as const;
 
-  await prisma.user.upsert({
-    where: { email: "vendedor@solarflow.demo" },
-    update: {},
-    create: {
-      email: "vendedor@solarflow.demo",
-      passwordHash: vendorPasswordHash,
-      role: "sales",
-    },
-  });
-
-  await prisma.user.upsert({
-    where: { email: "admin@solarflow.demo" },
-    update: {},
-    create: {
-      email: "admin@solarflow.demo",
-      passwordHash: adminPasswordHash,
-      role: "admin",
-    },
-  });
+  for (const { email, role, variable } of demoUsers) {
+    const password = process.env[variable];
+    if (!password || password.length < 12) {
+      console.warn(`- ${email} ignorado: defina ${variable} com 12 caracteres ou mais`);
+      continue;
+    }
+    const passwordHash = await hashPassword(password);
+    await prisma.user.upsert({
+      where: { email },
+      update: { passwordHash },
+      create: { email, passwordHash, role },
+    });
+  }
 
   console.log("Seed completed:");
   console.log(`- Distributor: ${distributor.name} (${distributor.uf})`);
