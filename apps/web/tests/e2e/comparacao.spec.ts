@@ -12,7 +12,7 @@ test.describe("Comparação pública de cenários", () => {
     page,
   }) => {
     await page.goto("/comparar");
-    await expect(page.getByRole("alert")).toContainText(
+    await expect(page.locator("main").getByRole("alert")).toContainText(
       "Informe pelo menos um ID público de simulação.",
     );
   });

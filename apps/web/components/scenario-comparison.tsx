@@ -12,10 +12,25 @@ import type { SimulationDto } from "../lib/api";
 interface ScenarioCardProps {
   scenario: SimulationDto;
   index: number;
-  isBase: boolean;
+  /** Cenário de referência; ausente no próprio cenário base. */
+  base?: SimulationDto;
 }
 
-function ScenarioCard({ scenario, index, isBase }: ScenarioCardProps) {
+/** Diferença em relação ao cenário base, em texto (não depende de cor). */
+function Delta({ value, base }: { value: string; base?: string }) {
+  if (base === undefined) return null;
+  const diff = Number(value) - Number(base);
+  if (!diff) return <span className="block text-xs text-slate-500">igual à base</span>;
+  return (
+    <span className="block text-xs font-bold text-amber-800">
+      {diff > 0 ? "+" : ""}
+      {diff.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} vs. base
+    </span>
+  );
+}
+
+function ScenarioCard({ scenario, index, base }: ScenarioCardProps) {
+  const isBase = base === undefined;
   return (
     <section
       className="border rounded-lg p-4 bg-white shadow-sm"
@@ -30,12 +45,14 @@ function ScenarioCard({ scenario, index, isBase }: ScenarioCardProps) {
             <td className="px-2 py-1 text-slate-500 w-1/3">Geração anual</td>
             <td className="px-2 py-1 font-mono font-bold">
               {scenario.annualGeneration} kWh
+              <Delta value={scenario.annualGeneration} base={base?.annualGeneration} />
             </td>
           </tr>
           <tr>
             <td className="px-2 py-1 text-slate-500">Potência instalada</td>
             <td className="px-2 py-1 font-mono font-bold">
               {scenario.installedKwp} kWp
+              <Delta value={scenario.installedKwp} base={base?.installedKwp} />
             </td>
           </tr>
           <tr>
@@ -48,18 +65,21 @@ function ScenarioCard({ scenario, index, isBase }: ScenarioCardProps) {
             <td className="px-2 py-1 text-slate-500">Área necessária</td>
             <td className="px-2 py-1 font-mono font-bold">
               {scenario.requiredArea} m²
+              <Delta value={scenario.requiredArea} base={base?.requiredArea} />
             </td>
           </tr>
           <tr>
             <td className="px-2 py-1 text-slate-500">Investimento</td>
             <td className="px-2 py-1 font-mono font-bold">
               R$ {scenario.totalInvestment}
+              <Delta value={scenario.totalInvestment} base={base?.totalInvestment} />
             </td>
           </tr>
           <tr>
             <td className="px-2 py-1 text-slate-500">Economia ano 1</td>
             <td className="px-2 py-1 font-mono font-bold">
               R$ {scenario.firstYearSavings}
+              <Delta value={scenario.firstYearSavings} base={base?.firstYearSavings} />
             </td>
           </tr>
           <tr>
@@ -74,6 +94,7 @@ function ScenarioCard({ scenario, index, isBase }: ScenarioCardProps) {
             <td className="px-2 py-1 text-slate-500">VPL</td>
             <td className="px-2 py-1 font-mono font-bold">
               R$ {scenario.npv}
+              <Delta value={scenario.npv} base={base?.npv} />
             </td>
           </tr>
         </tbody>
@@ -100,15 +121,13 @@ export function ScenarioComparison({
       </p>
       <div
         className="grid grid-cols-1 lg:grid-cols-3 gap-4"
-        role="grid"
-        aria-label="Cenários comparados"
       >
         {visible.map((scenario, i) => (
           <ScenarioCard
             key={scenario.publicId}
             scenario={scenario}
             index={i}
-            isBase={i === 0}
+            base={i === 0 ? undefined : visible[0]}
           />
         ))}
       </div>

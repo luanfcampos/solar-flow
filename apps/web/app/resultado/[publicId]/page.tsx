@@ -46,6 +46,7 @@ export default function ResultPage({ params }: ResultPageProps) {
   if (loading) {
     return (
       <main className="max-w-4xl mx-auto p-4">
+        <h1 className="text-2xl font-bold">Resultado da simulação</h1>
         <p className="text-slate-600">Carregando simulação...</p>
       </main>
     );
@@ -54,7 +55,8 @@ export default function ResultPage({ params }: ResultPageProps) {
   if (error) {
     return (
       <main className="max-w-4xl mx-auto p-4">
-        <p className="text-sm text-red-600" role="alert">
+        <h1 className="text-2xl font-bold">Resultado da simulação</h1>
+        <p className="text-sm text-red-700" role="alert">
           {error}
         </p>
       </main>
@@ -306,6 +308,15 @@ export default function ResultPage({ params }: ResultPageProps) {
       >
         Solicitar proposta desta simulação
       </Link>
+
+      <p className="text-sm">
+        <Link
+          href={`/comparar?id=${encodeURIComponent(result.publicId)}`}
+          className="text-blue-700 underline"
+        >
+          Abrir no comparador
+        </Link>
+      </p>
 
       {/* Premissas editáveis */}
       <section className="mt-4 border rounded-lg p-4 bg-blue-50">
