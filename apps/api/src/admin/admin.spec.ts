@@ -4,7 +4,7 @@
 
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import request from "supertest";
 import { AppModule } from "../app.module";
@@ -69,7 +69,7 @@ describe("Admin (e2e)", () => {
     mkdirSync(join(privateDir(), "proposals"), { recursive: true });
     mkdirSync(join(privateDir(), "outbox"), { recursive: true });
     writeFileSync(pdf, "pdf fictício");
-    writeFileSync(
+    appendFileSync(
       outbox,
       `--- Demo email (no real delivery) ---\nTo: ${email}\n\n` +
         "--- Demo email (no real delivery) ---\nTo: outra@example.com\n\n",
