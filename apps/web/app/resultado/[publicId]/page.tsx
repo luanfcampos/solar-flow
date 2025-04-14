@@ -9,8 +9,15 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getSimulation, type SimulationDto } from "../../../lib/api";
+import {
+  createSimulation,
+  getSimulation,
+  type Assumptions,
+  type SimulationDto,
+} from "../../../lib/api";
+import { loadRequest, saveRequest } from "../../../lib/last-request";
 import { MonthlyChart } from "../../../components/monthly-chart";
 import { AssumptionsEditor } from "../../../components/assumptions-editor";
 
@@ -23,6 +30,30 @@ export default function ResultPage({ params }: ResultPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showAssumptions, setShowAssumptions] = useState(false);
+  const [recalcError, setRecalcError] = useState<string | null>(null);
+  const router = useRouter();
+
+  const recalculate = useCallback(
+    async (assumptions: Assumptions) => {
+      setRecalcError(null);
+      const request = loadRequest(params.publicId);
+      if (!request) {
+        setRecalcError(
+          "Só é possível recalcular no navegador em que a simulação foi criada.",
+        );
+        return;
+      }
+      try {
+        const input = { ...request, assumptions };
+        const next = await createSimulation(input);
+        saveRequest(next.publicId, input);
+        router.push(`/resultado/${next.publicId}`);
+      } catch (err) {
+        setRecalcError(err instanceof Error ? err.message : "Falha ao recalcular.");
+      }
+    },
+    [params.publicId, router],
+  );
 
   const fetchResult = useCallback(async () => {
     setLoading(true);
@@ -330,7 +361,14 @@ export default function ResultPage({ params }: ResultPageProps) {
         >
           {showAssumptions ? "Ocultar editor de premissas" : "Abrir editor de premissas"}
         </button>
-        {showAssumptions && <AssumptionsEditor />}
+        {showAssumptions && result.assumptions && (
+          <AssumptionsEditor defaultValues={result.assumptions} onSubmit={recalculate} />
+        )}
+        {recalcError && (
+          <p className="text-sm text-red-700 mt-2" role="alert">
+            {recalcError}
+          </p>
+        )}
       </section>
     </main>
   );

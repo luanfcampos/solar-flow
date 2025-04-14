@@ -54,8 +54,59 @@ export class ModuleSpecDto {
   area!: number;
 }
 
+/** Premissas que o usuário pode alterar; o restante vem da versão ativa. */
+export class AssumptionOverridesDto {
+  @IsOptional()
+  @IsNumber()
+  @Min(0.5)
+  @Max(20)
+  costPerWp?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1000000)
+  upfrontExtras?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(0.3)
+  tariffAdjustmentRate?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(0.05)
+  degradationRate?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(0.5)
+  discountRate?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(0.1)
+  omCostPercentage?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  selfConsumptionRatio?: number;
+}
+
 /** Input parameters for creating a simulation. */
 export class CreateSimulationDto {
+  /** Premissas alteradas pelo usuário para este cenário */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AssumptionOverridesDto)
+  assumptions?: AssumptionOverridesDto;
+
   /** Postal code (CEP) for address lookup (optional) */
   @IsOptional()
   @IsString()
@@ -157,6 +208,8 @@ export class SimulationDto {
   cashFlows!: ReadonlyArray<{ year: number; netCashFlow: string; cumulativeCashFlow: string }>;
   /** Avoided emissions over the analysis period (tCO₂) */
   cumulativeAvoidedEmissions!: string;
+  /** Assumptions frozen with this simulation */
+  assumptions?: Required<AssumptionOverridesDto>;
   /** Tariff used; fictitious values are labelled "Demonstração" */
   tariffSource!: string;
   /** Source of irradiance data */

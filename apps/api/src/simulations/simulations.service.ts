@@ -21,7 +21,7 @@ import {
   type ConnectionType,
 } from "@solar-flow/solar-engine";
 import { Decimal } from "decimal.js";
-import { CreateSimulationDto } from "./dto/simulation.dto";
+import { CreateSimulationDto, AssumptionOverridesDto } from "./dto/simulation.dto";
 import { SimulationDto } from "./dto/simulation.dto";
 
 /** Default module specification when none is provided (500 Wp, 2.2 m²). */
@@ -131,15 +131,29 @@ export class SimulationsService {
       }
     }
 
+    // Active version, with the values the user chose to change
+    const chosen = (name: keyof AssumptionOverridesDto): number =>
+      dto.assumptions?.[name] ?? Number(assumption[name]);
+    const premises: Required<AssumptionOverridesDto> = {
+      costPerWp: chosen("costPerWp"),
+      upfrontExtras: chosen("upfrontExtras"),
+      tariffAdjustmentRate: chosen("tariffAdjustmentRate"),
+      degradationRate: chosen("degradationRate"),
+      discountRate: chosen("discountRate"),
+      omCostPercentage: chosen("omCostPercentage"),
+      selfConsumptionRatio: chosen("selfConsumptionRatio"),
+    };
+    const customized = Object.values(dto.assumptions ?? {}).some((v) => v !== undefined);
+
     // 5. Balance and bill for each year: generation degrades and the Fio B
     // share changes with the calendar (2029 onwards is a scenario)
     const monthlyConsumptionDecimals = monthlyConsumption.map((c) => new Decimal(c));
     const years = Array.from({ length: assumption.analysisYears }, (_, index) => {
-      const factor = new Decimal(1).minus(assumption.degradationRate.toString()).pow(index);
+      const factor = new Decimal(1).minus(premises.degradationRate).pow(index);
       const energy = calculateMonthlyEnergyBalance(
         monthlyConsumptionDecimals,
         sizing.monthlyGeneration.map((g: Decimal) => new Decimal(g.toString()).mul(factor)),
-        Number(assumption.selfConsumptionRatio),
+        premises.selfConsumptionRatio,
       );
       const billing = calculateBilling(
         energy,
@@ -154,20 +168,20 @@ export class SimulationsService {
 
     // 6. Project investment and financial returns
     const projection = projectInvestment(sizing, years.map((y) => y.billing.savings), {
-      costPerWp: assumption.costPerWp,
-      upfrontExtras: assumption.upfrontExtras,
-      tariffAdjustmentRate: assumption.tariffAdjustmentRate,
-      degradationRate: assumption.degradationRate,
-      discountRate: assumption.discountRate,
+      costPerWp: new Decimal(premises.costPerWp),
+      upfrontExtras: new Decimal(premises.upfrontExtras),
+      tariffAdjustmentRate: new Decimal(premises.tariffAdjustmentRate),
+      degradationRate: new Decimal(premises.degradationRate),
+      discountRate: new Decimal(premises.discountRate),
       analysisYears: assumption.analysisYears,
-      omCostPercentage: assumption.omCostPercentage,
+      omCostPercentage: new Decimal(premises.omCostPercentage),
       includeTariffEscalation: true,
     });
 
     // 7. Calculate avoided emissions
     const emissions = calculateEmissionsOverYears(
       sizing.annualGeneration,
-      assumption.degradationRate,
+      new Decimal(premises.degradationRate),
       new Decimal(assumption.emissionFactor),
       DEFAULT_SIN_EMISSION_FACTOR,
       assumption.analysisYears
@@ -201,8 +215,9 @@ export class SimulationsService {
           distanceKm: irradiance.distanceKm,
         },
         tariff: { source: tariffSource },
+        assumptions: premises,
       },
-      calculationVersion: `${assumption.version}-calc2`,
+      calculationVersion: `${assumption.version}-calc2${customized ? "-custom" : ""}`,
     };
     const simulation = await this.prisma.simulation.create({
       /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
@@ -216,6 +231,7 @@ export class SimulationsService {
       emissions,
       irradiance,
       tariff: { source: tariffSource },
+      assumptions: premises,
       consumption: monthlyConsumption,
     });
   }
@@ -340,6 +356,7 @@ export class SimulationsService {
       firstYearSavings: money(billing.savings),
       annualAvoidedEmissions: money(emissions.annualAvoided),
       cumulativeAvoidedEmissions: money(emissions.cumulativeAvoided),
+      assumptions: results.assumptions,
       tariffSource: results.tariff?.source ?? "Não registrada",
       irradianceSource: results.irradiance?.source ?? "Não registrada",
       irradianceVersion: results.irradiance?.version ?? "",

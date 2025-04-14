@@ -24,6 +24,7 @@ import {
 } from "../../lib/draft";
 import type { ConsumptionRoofInput } from "../../components/consumption-roof-form";
 import { createSimulation } from "../../lib/api";
+import { saveRequest } from "../../lib/last-request";
 
 /** Centro de Viçosa, MG, usado como aproximação para CEPs do município. */
 const VICOSA_LAT = "-20.7587";
@@ -117,7 +118,7 @@ export default function SimulacaoPage() {
       setSubmitting(true);
       setSubmitError(null);
       try {
-        const result = await createSimulation({
+        const input = {
           cep: form.cep || undefined,
           latitude: Number(form.latitude),
           longitude: Number(form.longitude),
@@ -126,7 +127,9 @@ export default function SimulacaoPage() {
           monthlyConsumption: consumptionRoof.monthlyConsumption,
           monthlyConsumptionValues: consumptionRoof.monthlyConsumptionValues,
           roof: consumptionRoof.roof,
-        });
+        };
+        const result = await createSimulation(input);
+        saveRequest(result.publicId, input);
         router.push(`/resultado/${result.publicId}`);
       } catch (err) {
         setSubmitting(false);

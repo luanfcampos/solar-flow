@@ -131,6 +131,21 @@ describe("Simulations (e2e)", () => {
       expect(reopened.body).toEqual(response.body);
     });
 
+    it("recalculates with chosen assumptions and freezes them", async () => {
+      const first = await post({ monthlyConsumption: 300 }).expect(201);
+      const second = await post({
+        monthlyConsumption: 300,
+        assumptions: { costPerWp: 7 },
+      }).expect(201);
+      expect(second.body.publicId).not.toBe(first.body.publicId);
+      expect(second.body.assumptions.costPerWp).toBe(7);
+      expect(Number(second.body.totalInvestment)).toBeGreaterThan(
+        Number(first.body.totalInvestment),
+      );
+      expect(second.body.calculationVersion).toMatch(/-custom$/);
+      await post({ monthlyConsumption: 300, assumptions: { discountRate: 5 } }).expect(400);
+    });
+
     it("rejects incomplete or negative monthly values", async () => {
       await post({ monthlyConsumptionValues: [100, 200] }).expect(400);
       await post({ monthlyConsumptionValues: [...Array(11).fill(100), -1] }).expect(400);

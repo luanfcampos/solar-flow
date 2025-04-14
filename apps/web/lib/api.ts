@@ -40,6 +40,7 @@ export interface SimulationDto {
   cashFlows: ReadonlyArray<{ year: number; netCashFlow: string; cumulativeCashFlow: string }>;
   cumulativeAvoidedEmissions: string;
   tariffSource: string;
+  assumptions?: Assumptions;
   irradianceSource: string;
   irradianceVersion: string;
   irradianceDistanceKm: number;
@@ -72,7 +73,18 @@ export async function listDistributors(uf?: string): Promise<DistributorDto[]> {
 }
 
 /** Input for creating a simulation. */
+export interface Assumptions {
+  costPerWp: number;
+  upfrontExtras: number;
+  tariffAdjustmentRate: number;
+  degradationRate: number;
+  discountRate: number;
+  omCostPercentage: number;
+  selfConsumptionRatio: number;
+}
+
 export interface CreateSimulationInput {
+  assumptions?: Partial<Assumptions>;
   cep?: string;
   latitude: number;
   longitude: number;
