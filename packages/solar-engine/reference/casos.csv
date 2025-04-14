@@ -1,0 +1,17 @@
+caso;tipo;entradas;esperado;conta
+abril_3kwp;geracao;hsp=5|mes=4|ano=2025|pr=0.8|kwp=3;360;5 x 30 x 0.8 x 3
+janeiro_3kwp;geracao;hsp=5|mes=1|ano=2025|pr=0.8|kwp=3;372;5 x 31 x 0.8 x 3
+fevereiro_comum;geracao;hsp=5|mes=2|ano=2025|pr=0.8|kwp=3;336;5 x 28 x 0.8 x 3
+fevereiro_bissexto;geracao;hsp=5|mes=2|ano=2024|pr=0.8|kwp=3;348;5 x 29 x 0.8 x 3
+arredonda_modulos;dimensionamento;consumo=396.5|ligacao=monofasico|wp=500|area=2.2;7|3.5|15.4;(396.5-30) x 12 / (5 x 365 x 0.8) = 3.012 kWp
+abaixo_do_piso;dimensionamento;consumo=25|ligacao=monofasico|wp=500|area=2.2;0|0|0;consumo menor que 30 kWh
+trifasico;dimensionamento;consumo=465|ligacao=trifasico|wp=500|area=2.2;6|3|13.2;(465-100) x 12 / 1460 = 3 kWp
+telhado_pequeno;area;consumo=396.5|ligacao=monofasico|wp=500|area=2.2|disponivel=10;nao|5.4;7 x 2.2 - 10
+conta_2025;fatura;consumo=300|geracao=200|autoconsumo=0.3|ano=2025;2880|1035.6;12 x (100 x 0.80 + 140 x 0.045)
+conta_2028;fatura;consumo=300|geracao=200|autoconsumo=0.3|ano=2028;2880|1111.2;12 x (100 x 0.80 + 140 x 0.09)
+conta_2029;fatura;consumo=300|geracao=200|autoconsumo=0.3|ano=2029;2880|1128;12 x (100 x 0.80 + 140 x 0.10)
+sem_compensacao;fatura;consumo=300|geracao=0|autoconsumo=0.3|ano=2025;2880|2880;12 x 300 x 0.80
+piso_na_conta;fatura;consumo=20|geracao=0|autoconsumo=0.3|ano=2025;288|288;12 x 30 x 0.80
+fluxo_simples;retorno;fluxos=-1000,600,600|taxa=0.10;41.32|0.1307;-1000 + 600/1.1 + 600/1.21
+sem_retorno;retorno;fluxos=-1000,10,10|taxa=0.10;-982.64|nulo;TIR abaixo de -0.8 tratada como inexistente
+emissao;emissao;kwh=5400|fator=0.106;0.5724;5400 / 1000 x 0.106
