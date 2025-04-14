@@ -9,10 +9,17 @@
 
 import { useCallback, useRef, useState } from "react";
 import { createLead, type CreateLeadInput } from "../../lib/api";
+import { TurnstileWidget } from "../../components/turnstile-widget";
+
+/** Chave pública do Cloudflare Turnstile; sem ela o desafio não é exibido. */
+const SITE_KEY = process.env["NEXT_PUBLIC_TURNSTILE_SITE_KEY"];
 
 export default function RequestProposalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  const [token, setToken] = useState("");
+  const [resetSignal, setResetSignal] = useState(0);
 
   // Repetir o mesmo envio reaproveita a chave e não cria um segundo pedido.
   const attempt = useRef<{ body: string; key: string } | null>(null);
@@ -39,7 +46,7 @@ export default function RequestProposalPage() {
         if (attempt.current?.body !== body) {
           attempt.current = { body, key: crypto.randomUUID() };
         }
-        await createLead(input, attempt.current.key);
+        await createLead({ ...input, turnstileToken: token || undefined }, attempt.current.key);
         attempt.current = null;
 
         setMessage({
@@ -58,9 +65,11 @@ export default function RequestProposalPage() {
         });
       } finally {
         setSubmitting(false);
+        setToken("");
+        setResetSignal((n) => n + 1);
       }
     },
-    [],
+    [token],
   );
 
   return (
@@ -152,9 +161,13 @@ export default function RequestProposalPage() {
           </label>
         </div>
 
+        {SITE_KEY && (
+          <TurnstileWidget siteKey={SITE_KEY} onToken={setToken} resetSignal={resetSignal} />
+        )}
+
         <button
           type="submit"
-          disabled={submitting}
+          disabled={submitting || Boolean(SITE_KEY && !token)}
           className="w-full sm:w-auto px-6 py-3 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
         >
           {submitting ? "Enviando..." : "Solicitar proposta"}
