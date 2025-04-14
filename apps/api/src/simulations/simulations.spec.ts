@@ -143,6 +143,12 @@ describe("Simulations (e2e)", () => {
         Number(first.body.totalInvestment),
       );
       expect(second.body.calculationVersion).toMatch(/-custom$/);
+      // Reenviar os valores atuais não marca o cenário como alterado.
+      const same = await post({
+        monthlyConsumption: 300,
+        assumptions: first.body.assumptions,
+      }).expect(201);
+      expect(same.body.calculationVersion).toBe(first.body.calculationVersion);
       await post({ monthlyConsumption: 300, assumptions: { discountRate: 5 } }).expect(400);
     });
 

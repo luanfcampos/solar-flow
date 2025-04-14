@@ -143,7 +143,9 @@ export class SimulationsService {
       omCostPercentage: chosen("omCostPercentage"),
       selfConsumptionRatio: chosen("selfConsumptionRatio"),
     };
-    const customized = Object.values(dto.assumptions ?? {}).some((v) => v !== undefined);
+    const customized = (Object.keys(premises) as Array<keyof AssumptionOverridesDto>).some(
+      (name) => premises[name] !== Number(assumption[name]),
+    );
 
     // 5. Balance and bill for each year: generation degrades and the Fio B
     // share changes with the calendar (2029 onwards is a scenario)

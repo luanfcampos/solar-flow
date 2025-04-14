@@ -44,6 +44,9 @@ export interface ProposalPDFData {
   assumptions: {
     version: string;
     costPerWp: number;
+    upfrontExtras: number;
+    tariffAdjustmentRate: number;
+    omCostPercentage: number;
     degradationRate: number;
     discountRate: number;
     analysisYears: number;

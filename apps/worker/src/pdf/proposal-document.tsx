@@ -236,11 +236,20 @@ export function ProposalDocument({
 
         <Text style={styles.title}>4. Premissas de cálculo</Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>Versão das premissas:</Text> {data.assumptions.version}
+          <Text style={styles.bold}>Versão de cálculo:</Text> {data.assumptions.version}
         </Text>
         <Text style={styles.text}>
           <Text style={styles.bold}>Custo (R$/Wp):</Text>{" "}
           {money(data.assumptions.costPerWp)}
+        </Text>
+        <Text>
+          <Text style={styles.bold}>Extras iniciais:</Text> {money(data.assumptions.upfrontExtras)}
+        </Text>
+        <Text>
+          <Text style={styles.bold}>Reajuste tarifário anual:</Text> {percent(data.assumptions.tariffAdjustmentRate)}
+        </Text>
+        <Text>
+          <Text style={styles.bold}>Operação e manutenção ao ano:</Text> {percent(data.assumptions.omCostPercentage)}
         </Text>
         <Text style={styles.text}>
           <Text style={styles.bold}>Degradação dos módulos (ao ano):</Text>{" "}

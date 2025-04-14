@@ -48,6 +48,7 @@ interface RawResults {
   emissions?: { annualAvoided?: unknown };
   irradiance?: { source?: string; version?: string };
   tariff?: { source?: string };
+  assumptions?: Partial<Record<EditablePremise, number>>;
 }
 
 interface ProposalShape {
@@ -67,8 +68,12 @@ interface ProposalShape {
     roofAzimuth: number | null;
     roofTilt: number | null;
     roofAvailableArea: number | null;
+    calculationVersion?: string;
     assumption: {
       version: string;
+      upfrontExtras?: unknown;
+      tariffAdjustmentRate?: unknown;
+      omCostPercentage?: unknown;
       costPerWp: unknown;
       degradationRate: unknown;
       discountRate: unknown;
@@ -82,6 +87,15 @@ interface ProposalShape {
 
 const toNumber = (value: unknown): number | null => (value == null ? null : Number(value));
 
+
+type EditablePremise =
+  | "costPerWp"
+  | "upfrontExtras"
+  | "tariffAdjustmentRate"
+  | "degradationRate"
+  | "discountRate"
+  | "omCostPercentage"
+  | "selfConsumptionRatio";
 export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
   const simulation = proposal.simulation;
   const results = (simulation?.results ?? {}) as unknown as RawResults;
@@ -90,6 +104,9 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
   const billing = results.billing ?? {};
   const emissions = results.emissions ?? {};
   const assumption = simulation?.assumption ?? null;
+  // Premissas congeladas com a simulação; a versão ativa cobre as antigas.
+  const premise = (name: EditablePremise): number =>
+    Number(results.assumptions?.[name] ?? assumption?.[name] ?? 0);
 
   const monthlyConsumption = (() => {
     const raw = simulation?.monthlyConsumption;
@@ -150,12 +167,15 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
       monthlyGeneration,
     },
     assumptions: {
-      version: assumption?.version ?? "não informada",
-      costPerWp: Number(assumption?.costPerWp ?? 0),
-      degradationRate: Number(assumption?.degradationRate ?? 0),
-      discountRate: Number(assumption?.discountRate ?? 0),
+      version: simulation?.calculationVersion ?? assumption?.version ?? "não informada",
+      costPerWp: premise("costPerWp"),
+      upfrontExtras: premise("upfrontExtras"),
+      tariffAdjustmentRate: premise("tariffAdjustmentRate"),
+      degradationRate: premise("degradationRate"),
+      discountRate: premise("discountRate"),
+      omCostPercentage: premise("omCostPercentage"),
       analysisYears: Number(assumption?.analysisYears ?? 25),
-      selfConsumptionRatio: Number(assumption?.selfConsumptionRatio ?? 0),
+      selfConsumptionRatio: premise("selfConsumptionRatio"),
       emissionFactor: Number(assumption?.emissionFactor ?? 0),
     },
     generatedAt: new Date().toLocaleString("pt-BR"),

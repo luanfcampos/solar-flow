@@ -42,6 +42,9 @@ const pdfData: ProposalPDFData = {
   },
   assumptions: {
     version: "v1.0.0",
+    upfrontExtras: 0,
+    tariffAdjustmentRate: 0.05,
+    omCostPercentage: 0.01,
     costPerWp: 3.5,
     degradationRate: 0.005,
     discountRate: 0.1,
@@ -114,6 +117,21 @@ describe("buildPDFData", () => {
     },
     simulation: null,
   } as unknown as { id: string; status: string; expiresAt: Date | null; lead: { name: string; email: string; phone: string; consentVersion: string }; simulation: null };
+
+  it("usa as premissas congeladas da simulação recalculada", () => {
+    const data = buildPDFData({
+      ...baseProposal,
+      simulation: {
+        calculationVersion: "v1.0.0-calc2-custom",
+        results: { assumptions: { costPerWp: 7 } },
+        assumption: { version: "v1.0.0", costPerWp: 3.5, discountRate: 0.1 },
+      },
+    } as unknown as Parameters<typeof buildPDFData>[0]);
+
+    expect(data.assumptions.costPerWp).toBe(7);
+    expect(data.assumptions.discountRate).toBe(0.1);
+    expect(data.assumptions.version).toBe("v1.0.0-calc2-custom");
+  });
 
   it("deve montar os dados do PDF a partir da proposta", () => {
     const data = buildPDFData(baseProposal);
