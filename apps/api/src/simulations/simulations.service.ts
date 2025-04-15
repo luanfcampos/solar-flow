@@ -118,6 +118,8 @@ export class SimulationsService {
       const tariff = await this.prisma.tariff.findFirst({
         where: {
           distributorId: dto.distributorId,
+          subgroup: dto.subgroup ?? "B1",
+          modality: "Convencional",
           effectiveFrom: { lte: new Date() },
           OR: [{ effectiveTo: null }, { effectiveTo: { gte: new Date() } }],
         },
@@ -127,7 +129,13 @@ export class SimulationsService {
         tariffTe = new Decimal(tariff.te.toString());
         tariffTusd = new Decimal(tariff.tusd.toString());
         tariffFioB = new Decimal(tariff.fioB.toString());
-        tariffSource = `Tarifa cadastrada, vigente desde ${tariff.effectiveFrom.toISOString().slice(0, 10)}`;
+        const date = (value: Date): string => value.toISOString().slice(0, 10);
+        tariffSource =
+          `${tariff.source ?? "Tarifa cadastrada"}, ${tariff.subgroup}, ` +
+          `vigente desde ${date(tariff.effectiveFrom)}` +
+          (tariff.resolution ? `, ${tariff.resolution}` : "") +
+          (tariff.collectedAt ? ` (coletada em ${date(tariff.collectedAt)})` : "") +
+          ". Impostos, bandeiras e iluminação pública não incluídos";
       }
     }
 

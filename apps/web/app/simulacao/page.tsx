@@ -124,6 +124,7 @@ export default function SimulacaoPage() {
           longitude: Number(form.longitude),
           distributorId: form.distributor.id,
           connectionType: consumptionRoof.connectionType,
+          subgroup: consumptionRoof.subgroup,
           monthlyConsumption: consumptionRoof.monthlyConsumption,
           monthlyConsumptionValues: consumptionRoof.monthlyConsumptionValues,
           roof: consumptionRoof.roof,

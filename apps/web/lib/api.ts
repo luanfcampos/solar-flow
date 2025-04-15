@@ -90,6 +90,7 @@ export interface CreateSimulationInput {
   longitude: number;
   distributorId?: string;
   connectionType: "monofasico" | "bifasico" | "trifasico";
+  subgroup?: "B1" | "B3";
   monthlyConsumption?: number;
   monthlyConsumptionValues?: ReadonlyArray<number>;
   roof: {

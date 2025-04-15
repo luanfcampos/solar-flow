@@ -36,6 +36,8 @@ export interface ConsumptionRoofInput {
   monthlyConsumptionValues?: ReadonlyArray<number>;
   /** Tipo de ligação. */
   connectionType: ConnectionType;
+  /** Subgrupo tarifário: B1 residencial ou B3 comércio. */
+  subgroup?: "B1" | "B3";
   /** Geometria do telhado. */
   roof: RoofGeometry;
 }
@@ -64,6 +66,7 @@ export function ConsumptionRoofForm({
   const [connectionType, setConnectionType] = useState<ConnectionType>(
     defaultValues?.connectionType ?? "monofasico",
   );
+  const [subgroup, setSubgroup] = useState<"B1" | "B3">(defaultValues?.subgroup ?? "B1");
   const [azimuth, setAzimuth] = useState<string>(
     defaultValues?.roof?.azimuth?.toString() ?? "0",
   );
@@ -127,6 +130,7 @@ export function ConsumptionRoofForm({
       monthlyConsumption: parsedConsumption,
       monthlyConsumptionValues: parsedValues,
       connectionType,
+      subgroup,
       roof: {
         azimuth: Number(azimuth) || 0,
         tilt: Number(tilt) || 0,
@@ -139,6 +143,7 @@ export function ConsumptionRoofForm({
     monthlyConsumption,
     monthlyValues,
     connectionType,
+    subgroup,
     azimuth,
     tilt,
     availableArea,
@@ -246,6 +251,20 @@ export function ConsumptionRoofForm({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-3">
+            <div className="space-y-2">
+              <label htmlFor="subgroup" className="text-sm font-medium">
+                Tipo de unidade
+              </label>
+              <select
+                id="subgroup"
+                value={subgroup}
+                onChange={(e) => setSubgroup(e.target.value as "B1" | "B3")}
+                className="w-full border rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="B1">Residência (B1)</option>
+                <option value="B3">Pequeno comércio (B3)</option>
+              </select>
+            </div>
             <div className="space-y-2">
               <label htmlFor="connectionType" className="text-sm font-medium">
                 Tipo de ligação

@@ -34,6 +34,10 @@ model Tariff {
   fioB           Decimal  @db.Decimal(10, 6) // Fio B componente R$/kWh
   effectiveFrom  DateTime // Início da vigência
   effectiveTo    DateTime? // Fim da vigência (null = vigente)
+  source         String?
+  sourceUrl      String?
+  resolution     String? // Resolução homologatória
+  collectedAt    DateTime? // Data de coleta
 
   @@index([distributorId, subgroup, modality, effectiveFrom])
   @@index([distributorId, effectiveFrom, effectiveTo])

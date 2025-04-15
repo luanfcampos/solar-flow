@@ -59,6 +59,7 @@ cd packages/database
 cp ../../.env.example .env
 pnpm db:migrate:deploy
 pnpm db:seed
+pnpm import:aneel   # tarifas vigentes da ANEEL (opcional, acessa a internet)
 cd ../..
 ```
 

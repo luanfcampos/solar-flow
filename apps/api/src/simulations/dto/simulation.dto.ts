@@ -133,6 +133,11 @@ export class CreateSimulationDto {
   @IsIn(["monofasico", "bifasico", "trifasico"])
   connectionType!: ConnectionType;
 
+  /** Tariff subgroup: B1 residential (default) or B3 small business */
+  @IsOptional()
+  @IsIn(["B1", "B3"])
+  subgroup?: "B1" | "B3";
+
   /** Average monthly consumption in kWh, or array of 12 monthly values */
   @IsOptional()
   @IsNumber()
