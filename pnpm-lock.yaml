@@ -264,6 +264,9 @@ importers:
       '@react-pdf/renderer':
         specifier: 4.2.2
         version: 4.2.2(react@19.0.0)
+      '@solar-flow/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       bullmq:
         specifier: 5.41.6
         version: 5.41.6

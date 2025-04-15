@@ -13,7 +13,6 @@ import { PrismaService } from "../prisma/prisma.service";
 
 export const PROPOSALS_QUEUE = "proposals";
 export const SEND_PROPOSAL_JOB = "send-proposal";
-export const TARIFF_SYNC_JOB = "sync-tariffs";
 
 interface ProposalJobPayload {
   proposalId: string;
@@ -39,12 +38,6 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
   private readonly connection: Redis;
   readonly proposals: Queue;
 
-  /**
-   * Intervalo de repetição do sync semanal de tarifas: 7 dias em ms.
-   * Mantido como constante para facilitar testes e ajustes futuros.
-   */
-  private readonly TARIFF_SYNC_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
-
   constructor(
     private readonly configService: ConfigService,
     private readonly prisma: PrismaService,
@@ -57,31 +50,11 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
     });
   }
 
-  /**
-   * Agenda a sincronização semanal de tarifas como um job recorrente do
-   * BullMQ. Executa a cada 7 dias, independentemente de instâncias da API.
-   * O job é idempotente: mesmo nome e dados não duplicam a repetição.
-   */
-  async scheduleTariffSync(): Promise<void> {
-    await this.proposals.add(
-      TARIFF_SYNC_JOB,
-      { source: "ANEEL", triggeredBy: "weekly-sync" },
-      {
-        repeat: {
-          every: this.TARIFF_SYNC_INTERVAL_MS,
-        },
-        removeOnFail: 0,
-        removeOnComplete: 0,
-      },
-    );
-    this.logger.log("Sync semanal de tarifas agendado", {
-      job: TARIFF_SYNC_JOB,
-      intervalMs: this.TARIFF_SYNC_INTERVAL_MS,
-    });
-  }
-
   async onModuleInit(): Promise<void> {
-    await this.scheduleTariffSync();
+    // Remove o agendamento antigo de tarifas, hoje mantido pelo worker.
+    for (const job of await this.proposals.getRepeatableJobs()) {
+      if (job.name === "sync-tariffs") await this.proposals.removeRepeatableByKey(job.key);
+    }
     // Fecha a janela entre o commit no banco e o enfileiramento: reinsere
     // propostas pendentes que ficaram para trás (recuperação banco-fila).
     try {

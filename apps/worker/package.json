@@ -24,7 +24,8 @@
     "bullmq": "5.41.6",
     "ioredis": "5.5.0",
     "react": "19.0.0",
-    "react-dom": "19.0.0"
+    "react-dom": "19.0.0",
+    "@solar-flow/database": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "22.13.5",
