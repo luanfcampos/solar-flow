@@ -53,11 +53,7 @@ export class ProposalsController {
     if (!token) {
       throw new NotFoundException("Download token is required");
     }
-    const proposalId = await this.proposalsService.authorizeDownload(id, token);
-    return {
-      proposalId,
-      url: `/v1/proposals/${id}/file?token=${encodeURIComponent(token)}`,
-    };
+    return this.proposalsService.getDownloadUrl(id, token);
   }
 
   @Post(":id/send-email")

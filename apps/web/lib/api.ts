@@ -131,17 +131,12 @@ export async function getProposalStatus(id: string, token?: string): Promise<Pro
   return request<ProposalStatusDto>(`/proposals/${encodeURIComponent(id)}/status${qs}`);
 }
 
-/** Faz o download do PDF privado de uma proposta. */
-export async function downloadProposalFile(id: string, token: string): Promise<Blob> {
-  const res = await fetch(
-    `${API_URL}/v1/proposals/${encodeURIComponent(id)}/file?token=${encodeURIComponent(token)}`,
-    { cache: "no-store" },
+/** Autoriza o download e devolve o endereço temporário do PDF. */
+export async function getProposalDownloadUrl(id: string, token: string): Promise<string> {
+  const { url } = await request<{ url: string }>(
+    `/proposals/${encodeURIComponent(id)}/download?token=${encodeURIComponent(token)}`,
   );
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`API error ${res.status}: ${text}`);
-  }
-  return res.blob();
+  return url.startsWith("/") ? `${API_URL}${url}` : url;
 }
 
 /** Input para criar um lead (pedido de proposta). */

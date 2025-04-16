@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   getProposalStatus,
-  downloadProposalFile,
+  getProposalDownloadUrl,
   type ProposalStatusDto,
 } from "../../../lib/api";
 
@@ -54,15 +54,7 @@ export default function ProposalPage({
     }
     setDownloading(true);
     try {
-      const blob = await downloadProposalFile(params.id, status.downloadToken);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `proposta-${params.id}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      window.location.assign(await getProposalDownloadUrl(params.id, status.downloadToken));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Falha ao baixar a proposta.",

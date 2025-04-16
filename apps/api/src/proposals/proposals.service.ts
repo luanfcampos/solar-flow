@@ -12,6 +12,7 @@ import { ConfigService } from "@nestjs/config";
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
 import { privateDir } from "../common/private-dir";
+import { signedProposalUrl } from "./s3-download";
 
 const DOWNLOAD_VALID_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -108,6 +109,23 @@ export class ProposalsService {
   }
 
   /**
+   * Autoriza o acesso e devolve de onde baixar: URL assinada curta do S3 ou,
+   * no modo demo, o endpoint de arquivo da própria API.
+   */
+  async getDownloadUrl(id: string, token: string): Promise<{ proposalId: string; url: string }> {
+    const proposalId = await this.authorizeDownload(id, token);
+    const { expiresAt } = await this.prisma.proposal.findUniqueOrThrow({
+      where: { id },
+      select: { expiresAt: true },
+    });
+    const signed = await signedProposalUrl(proposalId, expiresAt!);
+    return {
+      proposalId,
+      url: signed ?? `/v1/proposals/${id}/file?token=${encodeURIComponent(token)}`,
+    };
+  }
+
+  /**
    * Marca a proposta como baixada (status downloaded).
    */
   async markDownloaded(id: string): Promise<void> {
@@ -158,7 +176,7 @@ export class ProposalsService {
   /**
    * Lê o arquivo PDF privado da proposta para download.
    * Valida o token e a expiração antes de liberar o conteúdo.
-   * Em produção com S3, esse ponto serviria uma URL pré-assinada curta.
+   * Usado no modo demo; com S3 o acesso é feito pela URL assinada.
    *
    * @param id - UUID da proposta
    * @param token - Token opaco de download
