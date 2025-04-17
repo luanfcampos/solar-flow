@@ -190,3 +190,16 @@ model RefreshToken {
   @@index([family])
   @@index([expiresAt])
 }
+// Trilha de auditoria, sem dados pessoais
+model AuditEvent {
+  id         String   @id @default(uuid())
+  type       String
+  actorRole  String
+  actorId    String?
+  targetType String
+  targetId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}

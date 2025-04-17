@@ -16,6 +16,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { ListLeadsQueryDto } from "./dto/list-leads-query.dto";
 import { UpdateLeadStatusDto } from "./dto/update-lead-status.dto";
 import { AuditService } from "./audit.service";
+import type { StaffUser } from "../auth/decorators/current-user.decorator";
 
 @Injectable()
 export class AdminService implements OnModuleInit, OnModuleDestroy {
@@ -64,6 +65,7 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
       createdAt: Date;
       updatedAt: Date;
       proposalCount: number;
+      proposals: Array<{ id: string; status: string }>;
     }>;
     total: number;
     page: number;
@@ -96,6 +98,7 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
         orderBy: { createdAt: "desc" },
         include: {
           _count: { select: { proposals: true } },
+          proposals: { select: { id: true, status: true }, orderBy: { createdAt: "desc" } },
         },
       }),
       this.prisma.lead.count({ where }),
@@ -115,6 +118,7 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
         createdAt: lead.createdAt,
         updatedAt: lead.updatedAt,
         proposalCount: lead._count.proposals,
+        proposals: lead.proposals,
       })),
       total,
       page,
@@ -132,6 +136,7 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
   async updateLeadStatus(
     id: string,
     dto: UpdateLeadStatusDto,
+    actor: StaffUser,
   ): Promise<{ id: string; status: string }> {
     const lead = await this.prisma.lead.findUnique({ where: { id } });
     if (!lead) {
@@ -141,6 +146,15 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
     const updated = await this.prisma.lead.update({
       where: { id },
       data: { status: dto.status },
+    });
+
+    await this.audit.logEvent({
+      type: "lead_status",
+      actorRole: actor.role,
+      actorId: actor.sub,
+      targetType: "lead",
+      targetId: id,
+      summary: `Status alterado para ${updated.status}`,
     });
 
     return { id: updated.id, status: updated.status };
@@ -176,9 +190,9 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
       where: { id: { in: expiredLeadIds } },
     });
 
-    this.audit.logEvent({
+    if (removed.count) await this.audit.logEvent({
       type: "lead_expired",
-      actorRole: "admin",
+      actorRole: "system",
       targetType: "lead",
       summary: `${removed.count} leads expirados removidos por retenção (${new Date().toISOString()})`,
     });

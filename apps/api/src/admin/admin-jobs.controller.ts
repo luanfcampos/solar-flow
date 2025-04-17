@@ -18,12 +18,17 @@ import { QueueService } from "../queue/queue.service";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator";
+import { CurrentUser, type StaffUser } from "../auth/decorators/current-user.decorator";
+import { AuditService } from "./audit.service";
 
 @Controller("admin/jobs")
 @ApiTags("admin-jobs")
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class AdminJobsController {
-  constructor(private readonly queueService: QueueService) {}
+  constructor(
+    private readonly queueService: QueueService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get("failed")
   @Roles("admin")
@@ -43,11 +48,19 @@ export class AdminJobsController {
   @ApiResponse({ status: 401, description: "Não autenticado" })
   @ApiResponse({ status: 403, description: "Papel insuficiente" })
   @ApiResponse({ status: 404, description: "Job não encontrado ou não está em falha" })
-  async retry(@Param("id") id: string) {
+  async retry(@Param("id") id: string, @CurrentUser() user: StaffUser) {
     const retried = await this.queueService.retryFailedJob(id);
     if (!retried) {
       throw new NotFoundException(`Job "${id}" não encontrado ou não está em estado de falha`);
     }
+    await this.audit.logEvent({
+      type: "job_retried",
+      actorRole: user.role,
+      actorId: user.sub,
+      targetType: "job",
+      targetId: id,
+      summary: "Job reenfileirado manualmente",
+    });
     return { id, retried: true };
   }
 }

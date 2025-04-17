@@ -19,6 +19,7 @@ import { ListLeadsQueryDto } from "./dto/list-leads-query.dto";
 import { UpdateLeadStatusDto } from "./dto/update-lead-status.dto";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
+import { CurrentUser, type StaffUser } from "../auth/decorators/current-user.decorator";
 
 @Controller("admin/leads")
 @ApiTags("admin-leads")
@@ -44,7 +45,8 @@ export class AdminLeadsController {
   async updateStatus(
     @Param("id") id: string,
     @Body() dto: UpdateLeadStatusDto,
+    @CurrentUser() user: StaffUser,
   ) {
-    return this.adminService.updateLeadStatus(id, dto);
+    return this.adminService.updateLeadStatus(id, dto, user);
   }
 }

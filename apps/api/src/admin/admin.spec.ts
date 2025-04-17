@@ -48,6 +48,57 @@ describe("Admin (e2e)", () => {
       .expect(404);
   });
 
+  const api = (method: "get" | "patch" | "put", url: string) =>
+    request(app.getHttpServer())[method](`/v1/admin/${url}`).set("Authorization", `Bearer ${token}`);
+
+  it("lists proposals, audits status changes and serves the PDF to staff", async () => {
+    const prisma = app.get(PrismaService);
+    const lead = await prisma.lead.create({
+      data: {
+        name: "Pessoa Fictícia",
+        email: "painel@example.com",
+        phone: "31900000000",
+        consent: true,
+        consentAt: new Date(),
+        consentVersion: "1",
+        retentionUntil: new Date("2099-01-01"),
+        proposals: {
+          create: { object: "teste", status: "sent", idempotencyKey: `staff-${Date.now()}` },
+        },
+      },
+      include: { proposals: true },
+    });
+    const proposal = lead.proposals[0]!;
+    mkdirSync(join(privateDir(), "proposals"), { recursive: true });
+    writeFileSync(join(privateDir(), "proposals", `${proposal.id}.pdf`), "%PDF-ficticio");
+
+    const list = await api("get", "leads?search=painel@example.com").expect(200);
+    expect(list.body.items[0].proposals).toEqual([{ id: proposal.id, status: "sent" }]);
+    await api("patch", `leads/${lead.id}/status`).send({ status: "contacted" }).expect(200);
+    await api("get", `proposals/${proposal.id}/file`).expect("Content-Type", /pdf/).expect(200);
+    expect((await prisma.proposal.findUnique({ where: { id: proposal.id } }))!.status).toBe("sent");
+    await request(app.getHttpServer()).get(`/v1/admin/proposals/${proposal.id}/file`).expect(401);
+
+    const events = await api("get", "audit").expect(200);
+    const types = events.body.events
+      .filter((e: { targetId: string }) => [lead.id, proposal.id].includes(e.targetId))
+      .map((e: { type: string }) => e.type);
+    expect(types.sort()).toEqual(["lead_status", "proposal_accessed"]);
+    await prisma.lead.delete({ where: { id: lead.id } });
+  });
+
+  it("publishes two assumption versions on the same day", async () => {
+    const prisma = app.get(PrismaService);
+    const original = await prisma.assumption.findFirstOrThrow({ where: { active: true } });
+    const first = await api("put", "assumptions").send({ costPerWp: 4 }).expect(200);
+    const second = await api("put", "assumptions").send({ costPerWp: 4.1 }).expect(200);
+    expect(second.body.version).not.toBe(first.body.version);
+
+    // Restaura a versão ativa usada pelos demais testes.
+    await prisma.assumption.deleteMany({ where: { id: { in: [first.body.id, second.body.id] } } });
+    await prisma.assumption.update({ where: { id: original.id }, data: { active: true } });
+  });
+
   it("removes expired leads together with their files", async () => {
     const prisma = app.get(PrismaService);
     const email = "retencao@example.com";

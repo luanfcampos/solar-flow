@@ -28,6 +28,6 @@ export class AuditController {
   @ApiResponse({ status: 401, description: "Não autenticado" })
   @ApiResponse({ status: 403, description: "Papel insuficiente" })
   getEvents() {
-    return { events: this.auditService.getEvents() };
+    return this.auditService.getEvents().then((events) => ({ events }));
   }
 }

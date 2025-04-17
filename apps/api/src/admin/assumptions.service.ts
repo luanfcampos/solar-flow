@@ -4,7 +4,7 @@
  * Apenas uma versão fica ativa por vez; publicar uma nova desativa a anterior.
  */
 
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { PublishAssumptionDto } from "./dto/publish-assumption.dto";
 import { AuditService } from "./audit.service";
@@ -113,9 +113,10 @@ export class AssumptionsService {
       throw new NotFoundException("No active assumption version to base the new version on");
     }
 
-    const version = dto.version ?? `v${new Date().getFullYear()}.${String(
-      new Date().getMonth() + 1,
-    ).padStart(2, "0")}.${String(new Date().getDate()).padStart(2, "0")}`;
+    const version = dto.version ?? (await this.nextVersion());
+    if (await this.prisma.assumption.findUnique({ where: { version } })) {
+      throw new ConflictException(`Versão "${version}" já existe`);
+    }
 
     // Desativa a versão atual em uma transação e cria a nova ativa.
     const result = await this.prisma.$transaction([
@@ -145,7 +146,7 @@ export class AssumptionsService {
     ]);
 
     const newAssumption = result[1];
-    this.audit.logEvent({
+    await this.audit.logEvent({
       type: "assumption_published",
       actorRole: "admin",
       targetType: "assumption",
@@ -158,5 +159,21 @@ export class AssumptionsService {
       active: newAssumption.active,
       createdAt: newAssumption.createdAt,
     };
+  }
+
+  /** Versão datada; publicações no mesmo dia recebem um sufixo crescente. */
+  private async nextVersion(): Promise<string> {
+    const base = `v${new Date().toISOString().slice(0, 10).replace(/-/g, ".")}`;
+    const taken = new Set(
+      (
+        await this.prisma.assumption.findMany({
+          where: { version: { startsWith: base } },
+          select: { version: true },
+        })
+      ).map((a) => a.version),
+    );
+    let version = base;
+    for (let n = 2; taken.has(version); n++) version = `${base}-${n}`;
+    return version;
   }
 }
