@@ -3,7 +3,7 @@
  * Suporta busca por texto, filtro de status e paginação.
  */
 
-import { IsOptional, IsString, IsIn, IsInt, IsPositive, Min } from "class-validator";
+import { IsOptional, IsString, IsIn, IsInt, IsPositive, Max, MaxLength } from "class-validator";
 import { Type } from "class-transformer";
 
 export type LeadStatus = "new" | "contacted" | "proposal_sent" | "closed";
@@ -11,7 +11,7 @@ export type LeadStatus = "new" | "contacted" | "proposal_sent" | "closed";
 export class ListLeadsQueryDto {
   @IsOptional()
   @IsString()
-  @Min(1)
+  @MaxLength(100)
   search?: string; // busca por nome, e-mail ou telefone
 
   @IsOptional()
@@ -28,5 +28,6 @@ export class ListLeadsQueryDto {
   @Type(() => Number)
   @IsInt()
   @IsPositive()
+  @Max(100)
   pageSize?: number;
 }

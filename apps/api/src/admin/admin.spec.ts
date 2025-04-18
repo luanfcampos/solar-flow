@@ -1,3 +1,4 @@
+import { ValidationPipe } from "@nestjs/common";
 /**
  * Falhas de fila e retenção de leads, com PostgreSQL e Redis reais.
  */
@@ -20,6 +21,9 @@ describe("Admin (e2e)", () => {
     const moduleFixture = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix("v1");
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+    );
     await app.init();
 
     const login = await request(app.getHttpServer())
