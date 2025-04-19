@@ -11,6 +11,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
+/** Blocos públicos do OpenStreetMap, carregados só quando o mapa é aberto. */
+const OSM_STYLE: maplibregl.StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "© colaboradores do OpenStreetMap",
+    },
+  },
+  layers: [{ id: "osm", type: "raster", source: "osm" }],
+};
+
 interface MapProps {
   /** Latitude do local */
   latitude: number;
@@ -18,6 +32,8 @@ interface MapProps {
   longitude: number;
   /** Rótulo opcional do local (ex: cidade/UF) */
   label?: string;
+  /** Chamado quando o usuário clica em um ponto do mapa */
+  onPick?: (latitude: number, longitude: number) => void;
   /** Altura do mapa em CSS */
   height?: string;
 }
@@ -27,30 +43,40 @@ export function Map({
   longitude,
   label,
   height = "300px",
+  onPick,
 }: MapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const markerRef = useRef<maplibregl.Marker | null>(null);
+  // Valores atuais sem recriar o mapa a cada ponto escolhido.
+  const point = useRef({ latitude, longitude, onPick });
+  point.current = { latitude, longitude, onPick };
   const [showMap, setShowMap] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const initializeMap = useCallback(() => {
     if (!containerRef.current || mapRef.current) return;
     try {
+      const { latitude, longitude } = point.current;
       const map = new maplibregl.Map({
-        container: containerRef.current!,
-        style: "https://demotiles.maplibre.org/style.json",
+        container: containerRef.current,
+        style: OSM_STYLE,
         center: [longitude, latitude],
         zoom: 13,
       });
-      new maplibregl.Marker()
-        .setLngLat([longitude, latitude])
-        .setPopup(new maplibregl.Popup().setHTML(label ?? "Local selecionado"))
-        .addTo(map);
+      markerRef.current = new maplibregl.Marker().setLngLat([longitude, latitude]).addTo(map);
+      map.on("click", ({ lngLat }) => {
+        point.current.onPick?.(Number(lngLat.lat.toFixed(5)), Number(lngLat.lng.toFixed(5)));
+      });
       mapRef.current = map;
     } catch {
       setError("Não foi possível carregar o mapa.");
     }
-  }, [latitude, longitude, label]);
+  }, []);
+
+  useEffect(() => {
+    markerRef.current?.setLngLat([longitude, latitude]);
+  }, [latitude, longitude]);
 
   useEffect(() => {
     if (showMap) {
@@ -76,7 +102,10 @@ export function Map({
         </p>
         {label && <p className="text-sm">{label}</p>}
         <p className="text-xs text-slate-500">
-          Fonte: OpenStreetMap via MapLibre (demonstração).
+          {onPick
+            ? "Clique no mapa para marcar o imóvel, ou digite as coordenadas acima. "
+            : ""}
+          Mapa: © colaboradores do OpenStreetMap.
         </p>
       </div>
 

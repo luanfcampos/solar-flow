@@ -256,6 +256,13 @@ export default function SimulacaoPage() {
               latitude={Number(form.latitude)}
               longitude={Number(form.longitude)}
               label="Local selecionado"
+              onPick={(latitude, longitude) =>
+                setForm((prev) => ({
+                  ...prev,
+                  latitude: String(latitude),
+                  longitude: String(longitude),
+                }))
+              }
             />
           )}
         </section>

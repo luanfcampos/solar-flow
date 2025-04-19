@@ -53,4 +53,13 @@ test.describe("Simulador SolarFlow", () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
+
+  test("clicar no mapa atualiza as coordenadas", async ({ page }) => {
+    await page.route("https://tile.openstreetmap.org/**", (route) => route.abort());
+    await page.goto("/simulacao");
+    await page.getByRole("button", { name: /Exibir mapa/ }).click();
+    const before = await page.locator("#latitude").inputValue();
+    await page.locator("canvas").click({ position: { x: 20, y: 20 } });
+    await expect(page.locator("#latitude")).not.toHaveValue(before);
+  });
 });
