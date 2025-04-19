@@ -3,6 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 
+import { AssumptionsPanel } from "../../components/panel/assumptions-panel";
+import { FailuresPanel } from "../../components/panel/failures-panel";
 import { LeadsPanel } from "../../components/panel/leads-panel";
 import { LoginForm } from "../../components/panel/login-form";
 import { logout, refreshSession, staffJson, type StaffUser } from "../../lib/staff";
@@ -10,6 +12,8 @@ import { logout, refreshSession, staffJson, type StaffUser } from "../../lib/sta
 export default function PanelPage() {
   const client = useQueryClient();
   const [user, setUser] = useState<StaffUser | null | undefined>(undefined);
+
+  const [section, setSection] = useState<"leads" | "premissas" | "falhas">("leads");
 
   const load = useCallback(async () => {
     try {
@@ -26,6 +30,7 @@ export default function PanelPage() {
   async function leave() {
     await logout();
     client.clear();
+    setSection("leads");
     setUser(null);
   }
 
@@ -42,7 +47,25 @@ export default function PanelPage() {
               Sair
             </button>
           </div>
-          <LeadsPanel />
+          <nav aria-label="Seções do painel" className="mb-4 flex gap-2">
+            {(
+              [
+                ["leads", "Leads"],
+                ["premissas", "Premissas"],
+                // A fila de falhas é restrita ao administrador, também na API.
+                ...(user.role === "admin" ? ([["falhas", "Falhas"]] as const) : []),
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" onClick={() => setSection(id)}
+                aria-current={section === id ? "page" : undefined}
+                className={`rounded-md border px-4 py-2 text-sm ${section === id ? "bg-blue-700 text-white" : ""}`}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          {section === "leads" && <LeadsPanel />}
+          {section === "premissas" && <AssumptionsPanel canPublish={user.role === "admin"} />}
+          {section === "falhas" && <FailuresPanel />}
         </>
       )}
     </main>
