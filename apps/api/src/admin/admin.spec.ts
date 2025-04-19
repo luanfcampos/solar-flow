@@ -94,7 +94,7 @@ describe("Admin (e2e)", () => {
   it("publishes two assumption versions on the same day", async () => {
     const prisma = app.get(PrismaService);
     const original = await prisma.assumption.findFirstOrThrow({ where: { active: true } });
-    const first = await api("put", "assumptions").send({ costPerWp: 4 }).expect(200);
+    const first = await api("put", "assumptions").send({ costPerWp: 4, upfrontExtras: 0 }).expect(200);
     const second = await api("put", "assumptions").send({ costPerWp: 4.1 }).expect(200);
     expect(second.body.version).not.toBe(first.body.version);
 

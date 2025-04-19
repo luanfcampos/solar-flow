@@ -18,7 +18,7 @@ export class PublishAssumptionDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsPositive()
+  @Min(0)
   upfrontExtras?: number;
 
   @IsOptional()
