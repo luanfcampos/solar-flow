@@ -81,6 +81,8 @@ export function getDaysInMonth(month: number, year: number): number {
 
 /** Input parameters for sizing a solar array */
 export interface SizingInput {
+  /** Reduz a quantidade de módulos ao que cabe na área informada. */
+  limitToArea?: boolean;
   /** Average monthly consumption in kWh (or 12 monthly values) */
   consumption: number | ReadonlyArray<number>;
   /** Connection type */

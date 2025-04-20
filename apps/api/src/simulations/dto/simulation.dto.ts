@@ -13,6 +13,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsBoolean,
   IsPositive,
   IsString,
   Max,
@@ -132,6 +133,11 @@ export class CreateSimulationDto {
   /** Connection type: monofasico, bifasico or trifasico */
   @IsIn(["monofasico", "bifasico", "trifasico"])
   connectionType!: ConnectionType;
+
+  /** Install only the modules that fit the available roof area */
+  @IsOptional()
+  @IsBoolean()
+  limitToArea?: boolean;
 
   /** Tariff subgroup: B1 residential (default) or B3 small business */
   @IsOptional()

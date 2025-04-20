@@ -104,6 +104,7 @@ export class SimulationsService {
       module,
       pr: DEFAULT_PR,
       year: CALCULATION_YEAR,
+      limitToArea: dto.limitToArea,
     };
 
     // 4. Calculate sizing and generation

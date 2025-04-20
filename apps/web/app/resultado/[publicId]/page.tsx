@@ -13,8 +13,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   createSimulation,
+  type CreateSimulationInput,
   getSimulation,
-  type Assumptions,
   type SimulationDto,
 } from "../../../lib/api";
 import { loadRequest, saveRequest } from "../../../lib/last-request";
@@ -34,7 +34,7 @@ export default function ResultPage({ params }: ResultPageProps) {
   const router = useRouter();
 
   const recalculate = useCallback(
-    async (assumptions: Assumptions) => {
+    async (changes: Partial<CreateSimulationInput>) => {
       setRecalcError(null);
       const request = loadRequest(params.publicId);
       if (!request) {
@@ -44,7 +44,7 @@ export default function ResultPage({ params }: ResultPageProps) {
         return;
       }
       try {
-        const input = { ...request, assumptions };
+        const input = { ...request, ...changes };
         const next = await createSimulation(input);
         saveRequest(next.publicId, input);
         router.push(`/resultado/${next.publicId}`);
@@ -333,6 +333,30 @@ export default function ResultPage({ params }: ResultPageProps) {
         </ul>
       </section>
 
+      {!result.fits && (
+        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+          <p>
+            Este sistema não cabe na área informada. Os números acima servem apenas
+            de referência.
+          </p>
+          <button
+            type="button"
+            onClick={() => void recalculate({ limitToArea: true })}
+            className="mt-2 rounded-md border border-red-700 px-4 py-2"
+          >
+            Simular só o que cabe no telhado
+          </button>
+        </div>
+      )}
+      {result.fits && Number(result.installedKwp) < Number(result.targetKwp) && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+          Cenário limitado pela área: cobre menos que a potência alvo de {result.targetKwp} kWp.
+        </p>
+      )}
+      {recalcError && (
+        <p role="alert" className="text-sm text-red-700">{recalcError}</p>
+      )}
+
       <Link
         href={`/solicitar-proposta?simulacao=${encodeURIComponent(result.publicId)}`}
         className="inline-block px-4 py-2 text-sm rounded-md bg-green-700 text-white hover:bg-green-800 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -362,7 +386,7 @@ export default function ResultPage({ params }: ResultPageProps) {
           {showAssumptions ? "Ocultar editor de premissas" : "Abrir editor de premissas"}
         </button>
         {showAssumptions && result.assumptions && (
-          <AssumptionsEditor defaultValues={result.assumptions} onSubmit={recalculate} />
+          <AssumptionsEditor defaultValues={result.assumptions} onSubmit={(assumptions) => recalculate({ assumptions })} />
         )}
         {recalcError && (
           <p className="text-sm text-red-700 mt-2" role="alert">

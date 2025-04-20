@@ -229,9 +229,13 @@ export function sizeArray(input: SizingInput): SizingResult {
   const moduleKwp = wpToKwp(module.wp);
 
   // 7. Number of modules (ceiling)
-  const modules = targetKwp.gt(0)
+  const wanted = targetKwp.gt(0)
     ? Math.ceil(targetKwp.dividedBy(moduleKwp).toNumber())
     : 0;
+  const modules =
+    input.limitToArea && roof.availableArea !== undefined
+      ? Math.min(wanted, new Decimal(roof.availableArea).dividedToIntegerBy(module.area).toNumber())
+      : wanted;
 
   // 8. Installed power (after rounding to whole modules)
   const installedKwp = round(moduleKwp.mul(modules), 3);

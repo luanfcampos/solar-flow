@@ -91,6 +91,7 @@ export interface CreateSimulationInput {
   distributorId?: string;
   connectionType: "monofasico" | "bifasico" | "trifasico";
   subgroup?: "B1" | "B3";
+  limitToArea?: boolean;
   monthlyConsumption?: number;
   monthlyConsumptionValues?: ReadonlyArray<number>;
   roof: {
