@@ -3,6 +3,7 @@
  * Returns consistent error responses without stack traces or SQL details.
  */
 
+import * as Sentry from "@sentry/nestjs";
 import type { ExceptionFilter, ArgumentsHost } from "@nestjs/common";
 import {
   Catch,
@@ -69,6 +70,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
         HttpExceptionFilter.name,
       );
     }
+
+    // Sem efeito quando o Sentry não foi iniciado.
+    if (statusCode >= 500) Sentry.captureException(exception);
 
     const errorResponse: ErrorResponse = {
       statusCode,

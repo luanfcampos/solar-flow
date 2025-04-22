@@ -4,12 +4,22 @@
  * armazena-o de forma privada e marca a proposta como enviada.
  */
 
+import * as Sentry from "@sentry/node";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import { runProcessor } from "./processor.js";
+import { scrubEvent } from "./sentry-scrub.js";
 import { runTariffSync, scheduleTariffSync } from "./tariff-sync.js";
 
 const redisUrl = process.env["REDIS_URL"] ?? "redis://localhost:6379";
+
+if (process.env["SENTRY_DSN"]) {
+  Sentry.init({
+    dsn: process.env["SENTRY_DSN"],
+    sendDefaultPii: false,
+    beforeSend: (event) => scrubEvent(event),
+  });
+}
 
 async function main(): Promise<void> {
   const prisma = new PrismaClient();
@@ -22,6 +32,9 @@ async function main(): Promise<void> {
   const worker = runProcessor(connection, prisma);
   const tariffs = runTariffSync(connection, prisma);
   await scheduleTariffSync(tariffs.queue);
+  for (const queueWorker of [worker, tariffs.worker]) {
+    queueWorker.on("failed", (_job, err) => Sentry.captureException(err));
+  }
   console.log("SolarFlow worker iniciado, processando a fila de propostas", {
     queue: "proposals",
   });

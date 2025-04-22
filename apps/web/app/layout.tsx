@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { SentryInit } from "../components/sentry-init";
 import { QueryProvider } from "../lib/query-provider";
 import "./globals.css";
 
@@ -17,6 +18,7 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body>
+        <SentryInit />
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>

@@ -6,6 +6,7 @@
  * and starts listening on the configured port.
  */
 
+import "./instrument";
 import { NestFactory } from "@nestjs/core";
 import { ExpressAdapter } from "@nestjs/platform-express";
 import type { NestExpressApplication } from "@nestjs/platform-express";
