@@ -13,6 +13,7 @@ import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 import { PinoLogger } from "./logger/pino-logger";
+import { requestContext } from "./logger/request-context";
 import { HttpExceptionFilter } from "./common/exceptions/http-exception.filter";
 import { configuration } from "./config/configuration";
 import { PrismaService } from "./prisma/prisma.service";
@@ -49,6 +50,8 @@ async function bootstrap(): Promise<void> {
   // Use PinoLogger as the application logger
   const pinoLogger = app.get(PinoLogger);
   app.useLogger(pinoLogger as unknown as Parameters<typeof app.useLogger>[0]);
+
+  app.use(requestContext((message) => pinoLogger.log(message, "Http")));
 
   // CORS
   app.enableCors({

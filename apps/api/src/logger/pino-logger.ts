@@ -9,6 +9,7 @@ import type { LoggerService } from "@nestjs/common";
 import { Injectable } from "@nestjs/common";
 import pino from "pino";
 import type { ConfigService } from "@nestjs/config";
+import { currentRequestId } from "./request-context";
 
 type LogLevel = "fatal" | "error" | "warn" | "info" | "debug" | "trace";
 
@@ -65,7 +66,6 @@ export class PinoLogger implements LoggerService {
   private readonly logger: pino.Logger;
   private readonly context?: string;
   private readonly logLevel: LogLevel;
-  private requestId?: string;
 
   constructor(context?: string, configService?: ConfigService) {
     this.context = context;
@@ -106,13 +106,6 @@ export class PinoLogger implements LoggerService {
     });
   }
 
-  /**
-   * Sets the request ID from the incoming request context.
-   */
-  setRequestId(requestId: string): void {
-    this.requestId = requestId;
-  }
-
   private writeEntry(
     level: LogLevel,
     message: string,
@@ -120,9 +113,10 @@ export class PinoLogger implements LoggerService {
     meta?: Record<string, unknown>,
   ): void {
     const logContext = context || this.context || "App";
+    const requestId = currentRequestId();
     const entry: Record<string, unknown> = {
       context: logContext,
-      ...(this.requestId ? { requestId: this.requestId } : {}),
+      ...(requestId ? { requestId } : {}),
     };
 
     if (meta) {
