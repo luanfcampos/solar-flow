@@ -23,3 +23,19 @@ export function loadRequest(publicId: string): CreateSimulationInput | null {
     return null;
   }
 }
+
+/** Simulações criadas neste navegador, com um resumo para identificá-las. */
+export function listRequests(): Array<{ publicId: string; input: CreateSimulationInput }> {
+  try {
+    const prefix = key("");
+    return Object.keys(window.localStorage)
+      .filter((k) => k.startsWith(prefix))
+      .flatMap((k) => {
+        const publicId = k.slice(prefix.length);
+        const input = loadRequest(publicId);
+        return input ? [{ publicId, input }] : [];
+      });
+  } catch {
+    return [];
+  }
+}

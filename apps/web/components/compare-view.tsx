@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getSimulation, type SimulationDto } from "../lib/api";
+import { ScenarioPicker } from "./scenario-picker";
 import { ScenarioComparison } from "./scenario-comparison";
 
 /** Carrega os cenários públicos e mostra carregamento, erro ou comparação. */
@@ -17,7 +18,7 @@ export function CompareView({ ids }: { ids: ReadonlyArray<string> }) {
     setError(null);
     if (!key) {
       setLoading(false);
-      setError("Informe pelo menos um ID público de simulação.");
+      setScenarios([]);
       return;
     }
     setLoading(true);
@@ -38,15 +39,18 @@ export function CompareView({ ids }: { ids: ReadonlyArray<string> }) {
     <main className="max-w-5xl mx-auto p-4 space-y-6">
       <h1 className="text-2xl font-bold">Comparar simulações</h1>
       <p className="text-slate-600">
-        Comparação de até três cenários fotovoltaicos por URL pública. Cada
-        ID é um UUID opaco sem dados de contato ou endereço preciso.
+        Comparação de até três cenários fotovoltaicos. Os links públicos não
+        contêm dados de contato nem endereço preciso.
       </p>
+      <ScenarioPicker selected={ids} />
       {loading ? (
         <p className="text-slate-600">Carregando comparação...</p>
       ) : error ? (
         <p className="text-sm text-red-700" role="alert">
           {error}
         </p>
+      ) : !key ? (
+        <p className="text-slate-600">Escolha ao menos um cenário.</p>
       ) : (
         <ScenarioComparison scenarios={scenarios} />
       )}
