@@ -48,6 +48,13 @@ describe("importador ANEEL", () => {
     expect(buildTariffs(rows, [fioB], reference).tariffs).toEqual([]);
   });
 
+  it("relata a distribuidora que não está no mapa", () => {
+    const rows = [tariff({ SigAgente: "FICTICIA" })];
+    expect(buildTariffs(rows, [fioB], reference).skipped).toEqual([
+      "FICTICIA: distribuidora sem UF no mapa",
+    ]);
+  });
+
   it("relata a falta de Fio B sem inventar valor", () => {
     const { tariffs, skipped } = buildTariffs([tariff()], [], reference);
     expect(tariffs).toEqual([]);

@@ -9,22 +9,14 @@
  */
 
 import type { PrismaClient } from "@prisma/client";
+import { ANEEL_AGENTS } from "./aneel-agents";
 
 const API = "https://dadosabertos.aneel.gov.br/api/3/action";
 const TARIFF_RESOURCE = "fcf2906c-7c32-4b9b-a637-054e7a5234f4";
 export const ANEEL_TARIFF_URL =
   "https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica";
 
-/** A base não informa a UF: mapa revisado dos agentes importados. */
-export const ANEEL_AGENTS: Record<string, { code: string; name: string; uf: string }> = {
-  "CEMIG-D": { code: "CEMIG-MG", name: "CEMIG", uf: "MG" },
-  EMR: { code: "EMR", name: "Energisa Minas Rio", uf: "MG" },
-  DEMEI: { code: "DEMEI", name: "DEMEI", uf: "RS" },
-  ELETROCAR: { code: "ELETROCAR", name: "Eletrocar", uf: "RS" },
-  HIDROPAN: { code: "HIDROPAN", name: "Hidropan", uf: "RS" },
-  MUXENERGIA: { code: "MUXENERGIA", name: "Muxenergia", uf: "RS" },
-  UHENPAL: { code: "UHENPAL", name: "Uhenpal", uf: "RS" },
-};
+export { ANEEL_AGENTS };
 
 export type Subgroup = "B1" | "B3";
 type Row = Record<string, string>;
@@ -74,7 +66,12 @@ export function buildTariffs(
     const subgroup = row["DscSubGrupo"] as Subgroup;
     const start = row["DatInicioVigencia"] ?? "";
     const end = row["DatFimVigencia"] ?? "";
-    if (start > day || end < day) continue;
+    if (start > day || end < day || agent === "Não Informado") continue;
+    if (!ANEEL_AGENTS[agent]) {
+      const reason = `${agent}: distribuidora sem UF no mapa`;
+      if (!skipped.includes(reason)) skipped.push(reason);
+      continue;
+    }
     if (row["DscUnidadeTerciaria"] !== "MWh") continue;
     if (!isConventionalClass(subgroup, row["DscClasse"] ?? "", row["DscSubClasse"] ?? "")) {
       continue;
@@ -147,19 +144,17 @@ async function search(
   return result.records;
 }
 
-/** Baixa as tarifas vigentes e o Fio B dos agentes mapeados. */
+/** Baixa as tarifas vigentes e o Fio B de todas as distribuidoras. */
 export async function fetchAneelTariffs(
   reference: Date,
   fetcher: Fetch = fetch,
 ): Promise<{ tariffs: AneelTariff[]; skipped: string[] }> {
-  const agents = Object.keys(ANEEL_AGENTS);
   const common = { DscBaseTarifaria: "Tarifa de Aplicação", DscModalidadeTarifaria: "Convencional" };
   const rows = await search(
     fetcher,
     TARIFF_RESOURCE,
     {
       ...common,
-      SigAgente: agents,
       DscSubGrupo: ["B1", "B3"],
       DscDetalhe: "Não se aplica",
       NomPostoTarifario: "Não se aplica",
@@ -191,7 +186,6 @@ export async function fetchAneelTariffs(
     fioB.push(
       ...(await search(fetcher, resource.id, {
         ...common,
-        SigNomeAgente: agents,
         DscSubGrupoTarifario: ["B1", "B3"],
         DscComponenteTarifario: "TUSD_FioB",
         DscDetalheConsumidor: "Não se aplica",
