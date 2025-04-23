@@ -8,7 +8,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
+import type maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 /** Blocos públicos do OpenStreetMap, carregados só quando o mapa é aberto. */
@@ -54,17 +54,20 @@ export function Map({
   const [showMap, setShowMap] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const initializeMap = useCallback(() => {
+  // A biblioteca só é baixada quando o usuário pede o mapa.
+  const initializeMap = useCallback(async (cancelled: () => boolean) => {
     if (!containerRef.current || mapRef.current) return;
     try {
+      const library = (await import("maplibre-gl")).default;
+      if (cancelled() || !containerRef.current || mapRef.current) return;
       const { latitude, longitude } = point.current;
-      const map = new maplibregl.Map({
+      const map = new library.Map({
         container: containerRef.current,
         style: OSM_STYLE,
         center: [longitude, latitude],
         zoom: 13,
       });
-      markerRef.current = new maplibregl.Marker().setLngLat([longitude, latitude]).addTo(map);
+      markerRef.current = new library.Marker().setLngLat([longitude, latitude]).addTo(map);
       map.on("click", ({ lngLat }) => {
         point.current.onPick?.(Number(lngLat.lat.toFixed(5)), Number(lngLat.lng.toFixed(5)));
       });
@@ -79,10 +82,12 @@ export function Map({
   }, [latitude, longitude]);
 
   useEffect(() => {
+    let cancelled = false;
     if (showMap) {
-      initializeMap();
+      void initializeMap(() => cancelled);
     }
     return () => {
+      cancelled = true;
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
