@@ -1,93 +1,81 @@
 /**
- * Gráfico mensal de geração vs consumo.
- * Exibe barras lado a lado para geração estimada (kWh) e consumo (kWh)
- * de cada mês do ano.
+ * Geração contra consumo, mês a mês, em SVG simples. As séries se distinguem
+ * por cor e por textura; a tabela da página traz os mesmos números.
  */
 
-"use client";
-
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
-
-const MONTHS = [
-  "Jan",
-  "Fev",
-  "Mar",
-  "Abr",
-  "Mai",
-  "Jun",
-  "Jul",
-  "Ago",
-  "Set",
-  "Out",
-  "Nov",
-  "Dez",
-];
+const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+const WIDTH = 640;
+const HEIGHT = 280;
+const LEFT = 48;
+const BOTTOM = 24;
+const TOP = 8;
 
 interface MonthlyChartProps {
   /** Geração mensal estimada em kWh (12 valores). */
   monthlyGeneration: ReadonlyArray<string>;
   /** Consumo mensal em kWh (12 valores, opcional). */
   monthlyConsumption?: ReadonlyArray<number>;
-  /** Altura do gráfico. */
-  height?: number;
 }
 
-export function MonthlyChart({
-  monthlyGeneration,
-  monthlyConsumption,
-  height = 280,
-}: MonthlyChartProps) {
-  const data = monthlyGeneration.map((g, i) => ({
-    month: MONTHS[i],
-    generation: Number(g),
-    consumption:
-      monthlyConsumption && monthlyConsumption[i] !== undefined
-        ? monthlyConsumption[i]
-        : 0,
-  }));
+const format = (value: number): string =>
+  value.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
 
-  const hasConsumption = monthlyConsumption?.some((v) => v !== undefined) ?? false;
+export function MonthlyChart({ monthlyGeneration, monthlyConsumption }: MonthlyChartProps) {
+  const generation = monthlyGeneration.map(Number);
+  const consumption = monthlyConsumption?.length ? monthlyConsumption : null;
+  const max = Math.max(1, ...generation, ...(consumption ?? []));
+  const plot = HEIGHT - TOP - BOTTOM;
+  const slot = (WIDTH - LEFT) / 12;
+  const bar = slot * (consumption ? 0.38 : 0.6);
+  const y = (value: number) => TOP + plot * (1 - value / max);
 
   return (
     <section className="mt-4">
-      <h2 className="text-sm font-bold mb-2">Geração mensal estimada (kWh)</h2>
-      <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={data}>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="month" />
-          <YAxis label={{ value: "kWh", angle: -90, position: "insideLeft" }} />
-          <Tooltip />
-          <Legend />
-          <Bar
-            name="Geração"
-            dataKey="generation"
-            fill="#16a34a"
-            radius={[4, 4, 0, 0]}
-          />
-          {hasConsumption && (
-            <Bar
-              name="Consumo"
-              dataKey="consumption"
-              fill="#2563eb"
-              radius={[4, 4, 0, 0]}
-            />
-          )}
-        </BarChart>
-      </ResponsiveContainer>
-      {!hasConsumption && (
-        <p className="text-xs text-slate-500 mt-1">
-          Consumo não informado: apenas a geração estimada é exibida.
-        </p>
-      )}
+      <h2 className="mb-2 text-sm font-bold">Geração mensal estimada (kWh)</h2>
+      <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full" role="img"
+        aria-label={`Gráfico de barras mensal de geração${consumption ? " e consumo" : ""} em kWh`}>
+        <defs>
+          <pattern id="consumo" width="6" height="6" patternUnits="userSpaceOnUse"
+            patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#2563eb" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke="#ffffff" strokeWidth="2" />
+          </pattern>
+        </defs>
+        {[0, 0.5, 1].map((step) => (
+          <g key={step}>
+            <line x1={LEFT} x2={WIDTH} y1={y(max * step)} y2={y(max * step)} stroke="#cbd5e1" />
+            <text x={LEFT - 6} y={y(max * step) + 4} textAnchor="end" fontSize="12" fill="#334155">
+              {format(max * step)}
+            </text>
+          </g>
+        ))}
+        {MONTHS.map((month, i) => {
+          const start = LEFT + i * slot + (slot - bar * (consumption ? 2 : 1)) / 2;
+          const series = [
+            { name: "Geração", value: generation[i] ?? 0, fill: "#15803d" },
+            ...(consumption ? [{ name: "Consumo", value: consumption[i] ?? 0, fill: "url(#consumo)" }] : []),
+          ];
+          return (
+            <g key={month}>
+              {series.map((item, n) => (
+                <rect key={item.name} x={start + n * bar} width={bar} y={y(item.value)}
+                  height={TOP + plot - y(item.value)} fill={item.fill}>
+                  <title>{`${item.name} em ${month}: ${format(item.value)} kWh`}</title>
+                </rect>
+              ))}
+              <text x={LEFT + i * slot + slot / 2} y={HEIGHT - 6} textAnchor="middle"
+                fontSize="12" fill="#334155">
+                {month}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <p className="mt-1 text-xs text-slate-700">
+        {consumption
+          ? "Verde liso: geração. Azul listrado: consumo."
+          : "Consumo não informado: apenas a geração estimada é exibida."}
+      </p>
     </section>
   );
 }
