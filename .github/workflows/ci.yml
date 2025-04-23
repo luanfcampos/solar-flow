@@ -200,6 +200,16 @@ jobs:
           for i in $(seq 30); do curl -sf http://localhost:3333/v1/distributors && break; sleep 1; done
           pnpm --filter @solar-flow/web exec playwright test --reporter=line
 
+      - name: Performance budgets
+        run: |
+          (cd apps/web && npx next start -H 127.0.0.1 -p 3000 > ../../web.log 2>&1 &)
+          for i in $(seq 30); do curl -sf http://localhost:3000 > /dev/null && break; sleep 1; done
+          export LHCI_PUBLIC_ID=$(curl -sf http://localhost:3333/v1/simulations \
+            -H 'content-type: application/json' \
+            -d '{"latitude":-20.75,"longitude":-42.88,"connectionType":"monofasico","monthlyConsumption":300,"roof":{"azimuth":0,"tilt":20}}' \
+            | node -pe 'JSON.parse(require("fs").readFileSync(0)).publicId')
+          pnpm exec lhci autorun
+
       - name: Show service logs
         if: failure()
-        run: cat api.log worker.log
+        run: cat api.log worker.log web.log || true
