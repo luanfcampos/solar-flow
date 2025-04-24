@@ -7,6 +7,7 @@
 
 "use client";
 
+import { brl, num } from "../lib/format";
 import type { SimulationDto } from "../lib/api";
 
 interface ScenarioCardProps {
@@ -44,14 +45,14 @@ function ScenarioCard({ scenario, index, base }: ScenarioCardProps) {
           <tr>
             <td className="px-2 py-1 text-slate-500 w-1/3">Geração anual</td>
             <td className="px-2 py-1 font-mono font-bold">
-              {scenario.annualGeneration} kWh
+              {num(scenario.annualGeneration)} kWh
               <Delta value={scenario.annualGeneration} base={base?.annualGeneration} />
             </td>
           </tr>
           <tr>
             <td className="px-2 py-1 text-slate-500">Potência instalada</td>
             <td className="px-2 py-1 font-mono font-bold">
-              {scenario.installedKwp} kWp
+              {num(scenario.installedKwp)} kWp
               <Delta value={scenario.installedKwp} base={base?.installedKwp} />
             </td>
           </tr>
@@ -64,21 +65,21 @@ function ScenarioCard({ scenario, index, base }: ScenarioCardProps) {
           <tr>
             <td className="px-2 py-1 text-slate-500">Área necessária</td>
             <td className="px-2 py-1 font-mono font-bold">
-              {scenario.requiredArea} m²
+              {num(scenario.requiredArea)} m²
               <Delta value={scenario.requiredArea} base={base?.requiredArea} />
             </td>
           </tr>
           <tr>
             <td className="px-2 py-1 text-slate-500">Investimento</td>
             <td className="px-2 py-1 font-mono font-bold">
-              R$ {scenario.totalInvestment}
+              {brl(scenario.totalInvestment)}
               <Delta value={scenario.totalInvestment} base={base?.totalInvestment} />
             </td>
           </tr>
           <tr>
             <td className="px-2 py-1 text-slate-500">Economia ano 1</td>
             <td className="px-2 py-1 font-mono font-bold">
-              R$ {scenario.firstYearSavings}
+              {brl(scenario.firstYearSavings)}
               <Delta value={scenario.firstYearSavings} base={base?.firstYearSavings} />
             </td>
           </tr>
@@ -93,7 +94,7 @@ function ScenarioCard({ scenario, index, base }: ScenarioCardProps) {
           <tr>
             <td className="px-2 py-1 text-slate-500">VPL</td>
             <td className="px-2 py-1 font-mono font-bold">
-              R$ {scenario.npv}
+              {brl(scenario.npv)}
               <Delta value={scenario.npv} base={base?.npv} />
             </td>
           </tr>

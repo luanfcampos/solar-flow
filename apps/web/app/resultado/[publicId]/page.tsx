@@ -8,6 +8,7 @@
 
 "use client";
 
+import { brl, num } from "../../../lib/format";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -111,25 +112,25 @@ export default function ResultPage({ params }: ResultPageProps) {
         <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
           <p className="text-xs text-slate-500">Geração anual</p>
           <p className="text-lg font-mono font-bold">
-            {result.annualGeneration} kWh
+            {num(result.annualGeneration)} kWh
           </p>
         </div>
         <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
           <p className="text-xs text-slate-500">Potência instalada</p>
           <p className="text-lg font-mono font-bold">
-            {result.installedKwp} kWp
+            {num(result.installedKwp)} kWp
           </p>
         </div>
         <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
           <p className="text-xs text-slate-500">Economia ano 1</p>
           <p className="text-lg font-mono font-bold">
-            R$ {result.firstYearSavings}
+            {brl(result.firstYearSavings)}
           </p>
         </div>
         <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
           <p className="text-xs text-slate-500">Investimento</p>
           <p className="text-lg font-mono font-bold">
-            R$ {result.totalInvestment}
+            {brl(result.totalInvestment)}
           </p>
         </div>
       </div>
@@ -174,7 +175,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 Potência alvo
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.targetKwp} kWp
+                {num(result.targetKwp)} kWp
               </td>
             </tr>
             <tr>
@@ -182,7 +183,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 Área necessária
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.requiredArea} m²
+                {num(result.requiredArea)} m²
               </td>
             </tr>
             {result.availableArea && (
@@ -191,7 +192,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                   Área disponível
                 </td>
                 <td className="border border-slate-200 px-3 py-2 text-sm">
-                  {result.availableArea} m²
+                  {num(result.availableArea)} m²
                 </td>
               </tr>
             )}
@@ -201,7 +202,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                   Falta de área
                 </td>
                 <td className="border border-red-200 px-3 py-2 text-sm text-red-700">
-                  {result.areaShortfall} m²
+                  {num(result.areaShortfall)} m²
                 </td>
               </tr>
             )}
@@ -210,7 +211,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 Rendimento específico anual
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.annualSpecificYield} kWh/kWp/ano
+                {num(result.annualSpecificYield)} kWh/kWp/ano
               </td>
             </tr>
             <tr>
@@ -218,7 +219,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 Consumo anual alvo
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.annualTargetConsumption} kWh/ano
+                {num(result.annualTargetConsumption)} kWh/ano
               </td>
             </tr>
             <tr>
@@ -254,7 +255,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 Emissões evitadas acumuladas
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.cumulativeAvoidedEmissions} tCO₂
+                {num(result.cumulativeAvoidedEmissions)} tCO₂
               </td>
             </tr>
             <tr>
@@ -262,7 +263,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 VPL
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                R$ {result.npv}
+                {brl(result.npv)}
               </td>
             </tr>
             <tr>
@@ -270,7 +271,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 TIR
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.irr !== null ? `${(result.irr * 100).toFixed(2)}%` : "—"}
+                {result.irr !== null ? `${num(result.irr * 100)}%` : "—"}
               </td>
             </tr>
             <tr>
@@ -278,7 +279,7 @@ export default function ResultPage({ params }: ResultPageProps) {
                 Emissões evitadas (ano 1)
               </td>
               <td className="border border-slate-200 px-3 py-2 text-sm">
-                {result.annualAvoidedEmissions} tCO₂
+                {num(result.annualAvoidedEmissions)} tCO₂
               </td>
             </tr>
           </tbody>
@@ -299,8 +300,8 @@ export default function ResultPage({ params }: ResultPageProps) {
             {result.cashFlows.map((flow) => (
               <tr key={flow.year}>
                 <td className="border border-slate-200 px-3 py-1">{flow.year}</td>
-                <td className="border border-slate-200 px-3 py-1">{flow.netCashFlow}</td>
-                <td className="border border-slate-200 px-3 py-1">{flow.cumulativeCashFlow}</td>
+                <td className="border border-slate-200 px-3 py-1">{num(flow.netCashFlow)}</td>
+                <td className="border border-slate-200 px-3 py-1">{num(flow.cumulativeCashFlow)}</td>
               </tr>
             ))}
           </tbody>
@@ -316,7 +317,7 @@ export default function ResultPage({ params }: ResultPageProps) {
           </li>
           {result.irradianceDistanceKm > 0 && (
             <li>
-              Ponto mais próximo a {result.irradianceDistanceKm.toFixed(1)} km
+              Ponto mais próximo a {num(result.irradianceDistanceKm, 1)} km
             </li>
           )}
           <li>Tarifa: {result.tariffSource}.</li>
@@ -355,7 +356,7 @@ export default function ResultPage({ params }: ResultPageProps) {
       )}
       {result.fits && Number(result.installedKwp) < Number(result.targetKwp) && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
-          Cenário limitado pela área: cobre menos que a potência alvo de {result.targetKwp} kWp.
+          Cenário limitado pela área: cobre menos que a potência alvo de {num(result.targetKwp, 3)} kWp.
         </p>
       )}
       {recalcError && (
