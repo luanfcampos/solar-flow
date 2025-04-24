@@ -98,15 +98,19 @@ export const FIO_B_TRANSITION: Record<number, number> = {
 
 /**
  * Gets the Fio B transition percentage for a given year.
- * Returns 1.0 (100%) for years >= 2029 per Art. 17 remissão.
+ * From 2029 on the law refers to Art. 17 and the share is not yet defined, so it
+ * is a scenario chosen by the caller (100% when not given).
  * Returns undefined for years before 2023 (not applicable).
  *
  * @param year - The year to look up
  * @returns Transition percentage (0-1) or undefined if not applicable
  */
-export function getFioBTransitionPercentage(year: number): number | undefined {
+export function getFioBTransitionPercentage(
+  year: number,
+  shareFrom2029 = 1
+): number | undefined {
   if (year < 2023) return undefined;
-  if (year >= 2029) return 1.0;
+  if (year >= 2029) return shareFrom2029;
   return FIO_B_TRANSITION[year];
 }
 
@@ -250,11 +254,12 @@ export function calculateBilling(
   energyResult: AnnualEnergyResult,
   tariff: TariffComponents,
   connectionType: ConnectionType,
-  year: number
+  year: number,
+  fioBShareFrom2029 = 1
 ): BillingResult {
   const floor = new Decimal(AVAILABILITY_FLOOR[connectionType] ?? 0);
   const rate = tariff.te.plus(tariff.tusd);
-  const fioBRate = tariff.fioB.mul(getFioBTransitionPercentage(year) ?? 0);
+  const fioBRate = tariff.fioB.mul(getFioBTransitionPercentage(year, fioBShareFrom2029) ?? 0);
 
   let energyCharge = new Decimal(0);
   let distributionCharge = new Decimal(0);

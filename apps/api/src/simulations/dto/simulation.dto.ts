@@ -98,6 +98,13 @@ export class AssumptionOverridesDto {
   @Min(0)
   @Max(1)
   selfConsumptionRatio?: number;
+
+  /** Scenario for the Fio B share from 2029 on, not yet defined by regulation */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(1)
+  fioBShareFrom2029?: number;
 }
 
 /** Input parameters for creating a simulation. */

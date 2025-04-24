@@ -31,7 +31,7 @@ const DEFAULT_MODULE: ModuleSpec = { wp: 500, area: 2.2 };
 const DEFAULT_PR: PerformanceRatio = { value: 0.80, description: "System losses (inverter, wiring, soiling, etc.)" };
 
 /** Default calculation year (2025, non-leap). */
-const CALCULATION_YEAR = 2025;
+
 
 /** Farthest irradiation point accepted as representative of a site. */
 const MAX_IRRADIANCE_DISTANCE_KM = 50;
@@ -96,6 +96,9 @@ export class SimulationsService {
     };
     const module: ModuleSpec = dto.module ?? DEFAULT_MODULE;
 
+    // A transição do Fio B segue o calendário, a partir do ano da simulação.
+    const calculationYear = new Date().getFullYear();
+
     const sizingInput: SizingInput = {
       consumption: monthlyConsumption,
       connectionType,
@@ -103,7 +106,7 @@ export class SimulationsService {
       roof,
       module,
       pr: DEFAULT_PR,
-      year: CALCULATION_YEAR,
+      year: calculationYear,
       limitToArea: dto.limitToArea,
     };
 
@@ -141,7 +144,7 @@ export class SimulationsService {
     }
 
     // Active version, with the values the user chose to change
-    const chosen = (name: keyof AssumptionOverridesDto): number =>
+    const chosen = (name: Exclude<keyof AssumptionOverridesDto, "fioBShareFrom2029">): number =>
       dto.assumptions?.[name] ?? Number(assumption[name]);
     const premises: Required<AssumptionOverridesDto> = {
       costPerWp: chosen("costPerWp"),
@@ -151,9 +154,12 @@ export class SimulationsService {
       discountRate: chosen("discountRate"),
       omCostPercentage: chosen("omCostPercentage"),
       selfConsumptionRatio: chosen("selfConsumptionRatio"),
+      fioBShareFrom2029: dto.assumptions?.fioBShareFrom2029 ?? 1,
     };
     const customized = (Object.keys(premises) as Array<keyof AssumptionOverridesDto>).some(
-      (name) => premises[name] !== Number(assumption[name]),
+      (name) =>
+        premises[name] !==
+        (name === "fioBShareFrom2029" ? 1 : Number(assumption[name])),
     );
 
     // 5. Balance and bill for each year: generation degrades and the Fio B
@@ -170,7 +176,8 @@ export class SimulationsService {
         energy,
         { te: tariffTe, tusd: tariffTusd, fioB: tariffFioB },
         connectionType,
-        CALCULATION_YEAR + index,
+        calculationYear + index,
+        premises.fioBShareFrom2029,
       );
       return { energy, billing };
     });
@@ -227,8 +234,9 @@ export class SimulationsService {
         },
         tariff: { source: tariffSource },
         assumptions: premises,
+        calculationYear,
       },
-      calculationVersion: `${assumption.version}-calc2${customized ? "-custom" : ""}`,
+      calculationVersion: `${assumption.version}-calc3${customized ? "-custom" : ""}`,
     };
     const simulation = await this.prisma.simulation.create({
       /* eslint-disable-next-line @typescript-eslint/no-explicit-any */

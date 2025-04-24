@@ -267,8 +267,12 @@ export function ProposalDocument({
           {percent(data.assumptions.selfConsumptionRatio)}
         </Text>
         <Text style={styles.text}>
+          <Text style={styles.bold}>Fio B a partir de 2029 (cenário, regra não definida):</Text>{" "}
+          {percent(data.assumptions.fioBShareFrom2029)}
+        </Text>
+        <Text style={styles.text}>
           <Text style={styles.bold}>Fator de emissão (tCO2/MWh):</Text>{" "}
-          {number2(data.assumptions.emissionFactor)}
+          {data.assumptions.emissionFactor.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}
         </Text>
 
         <Text style={styles.title}>5. Indicadores financeiros</Text>

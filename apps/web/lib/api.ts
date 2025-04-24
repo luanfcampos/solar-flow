@@ -81,6 +81,7 @@ export interface Assumptions {
   discountRate: number;
   omCostPercentage: number;
   selfConsumptionRatio: number;
+  fioBShareFrom2029?: number;
 }
 
 export interface CreateSimulationInput {

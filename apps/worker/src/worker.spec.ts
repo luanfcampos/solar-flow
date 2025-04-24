@@ -50,6 +50,7 @@ const pdfData: ProposalPDFData = {
     discountRate: 0.1,
     analysisYears: 25,
     selfConsumptionRatio: 0.3,
+    fioBShareFrom2029: 1,
     emissionFactor: 0.106,
   },
   generatedAt: "22/03/2025, 17:47:49",

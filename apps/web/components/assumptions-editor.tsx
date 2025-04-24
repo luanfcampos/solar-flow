@@ -83,6 +83,11 @@ export function AssumptionsEditor({
             label: "Autoconsumo (decimal)",
             placeholder: "0.30",
           },
+          {
+            key: "fioBShareFrom2029" as keyof Assumptions,
+            label: "Fio B a partir de 2029, cenário (decimal)",
+            placeholder: "1",
+          },
         ].map((field) => (
           <div key={field.key} className="space-y-2">
             <label htmlFor={field.key} className="text-xs font-medium">
@@ -93,7 +98,7 @@ export function AssumptionsEditor({
               type="number"
               step="any"
               min="0"
-              value={String(assumptions[field.key])}
+              value={String(assumptions[field.key] ?? 1)}
               onChange={(e) => handleChange(field.key, e.target.value)}
               placeholder={field.placeholder}
               className="w-full border rounded-md px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"

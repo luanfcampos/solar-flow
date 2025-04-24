@@ -48,7 +48,7 @@ interface RawResults {
   emissions?: { annualAvoided?: unknown };
   irradiance?: { source?: string; version?: string };
   tariff?: { source?: string };
-  assumptions?: Partial<Record<EditablePremise, number>>;
+  assumptions?: Partial<Record<EditablePremise | "fioBShareFrom2029", number>>;
 }
 
 interface ProposalShape {
@@ -176,6 +176,7 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
       omCostPercentage: premise("omCostPercentage"),
       analysisYears: Number(assumption?.analysisYears ?? 25),
       selfConsumptionRatio: premise("selfConsumptionRatio"),
+      fioBShareFrom2029: Number(results.assumptions?.fioBShareFrom2029 ?? 1),
       emissionFactor: Number(assumption?.emissionFactor ?? 0),
     },
     generatedAt: new Date().toLocaleString("pt-BR"),

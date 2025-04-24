@@ -51,6 +51,7 @@ export interface ProposalPDFData {
     discountRate: number;
     analysisYears: number;
     selfConsumptionRatio: number;
+    fioBShareFrom2029: number;
     emissionFactor: number;
   };
   generatedAt: string;

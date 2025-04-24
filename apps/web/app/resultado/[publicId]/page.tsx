@@ -321,6 +321,11 @@ export default function ResultPage({ params }: ResultPageProps) {
           )}
           <li>Tarifa: {result.tariffSource}.</li>
           <li>
+            Fio B: transição da Lei 14.300 até 2028. De 2029 em diante a regra ainda
+            não está definida; este cenário considera{" "}
+            {Math.round((result.assumptions?.fioBShareFrom2029 ?? 1) * 100)}%.
+          </li>
+          <li>
             Fio B a partir de 2029 é um cenário (100%), ainda não confirmado.
           </li>
           <li>
