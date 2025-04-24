@@ -15,6 +15,10 @@ export default function HomePage() {
           Simular energia solar
         </Link>
       </p>
+      <p className="mt-4 text-xs text-slate-600">
+        Irradiação solar: INPE/LABREN, Atlas Brasileiro de Energia Solar, 2ª edição.
+        Tarifas: ANEEL, dados abertos.
+      </p>
       <p className="mt-4 text-sm">
         <Link href="/privacidade" className="text-blue-700 underline">
           Política de privacidade

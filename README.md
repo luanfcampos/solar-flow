@@ -60,6 +60,7 @@ cp ../../.env.example .env
 pnpm db:migrate:deploy
 pnpm db:seed
 pnpm import:aneel   # tarifas vigentes da ANEEL (opcional, acessa a internet)
+pnpm import:labren /caminho/global_horizontal_means.csv   # atlas solar (opcional)
 cd ../..
 ```
 

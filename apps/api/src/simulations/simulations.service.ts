@@ -61,6 +61,8 @@ function round2(value: Decimal): string {
   return value.toFixed(2);
 }
 
+const isDemo = (point: { source: string }): boolean => point.source.includes("Demonstração");
+
 @Injectable()
 export class SimulationsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -299,9 +301,12 @@ export class SimulationsService {
         point,
         km: distanceKm(latitude, longitude, Number(point.latitude), Number(point.longitude)),
       }))
-      .sort((a, b) => a.km - b.km)[0];
+      // O dado do atlas vale mais que o ponto de demonstração, mesmo um pouco
+      // mais distante.
+      .sort((a, b) => Number(isDemo(a.point)) - Number(isDemo(b.point)) || a.km - b.km)
+      .find((candidate) => candidate.km <= MAX_IRRADIANCE_DISTANCE_KM);
 
-    if (!nearest || nearest.km > MAX_IRRADIANCE_DISTANCE_KM) {
+    if (!nearest) {
       throw new BadRequestException(
         `Não há dados de irradiação a até ${MAX_IRRADIANCE_DISTANCE_KM} km deste ponto. ` +
           "A base de demonstração cobre a região de Viçosa, MG.",

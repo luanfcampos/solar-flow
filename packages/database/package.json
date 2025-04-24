@@ -18,7 +18,8 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "import:aneel": "tsx --env-file-if-exists=.env src/import-aneel-cli.ts"
+    "import:aneel": "tsx --env-file-if-exists=.env src/import-aneel-cli.ts",
+    "import:labren": "tsx --env-file-if-exists=.env src/import-labren-cli.ts"
   },
   "dependencies": {
     "@prisma/client": "6.4.1",
