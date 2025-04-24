@@ -91,6 +91,39 @@ describe("Admin (e2e)", () => {
     await prisma.lead.delete({ where: { id: lead.id } });
   });
 
+  it("keeps the customer link working after the first download", async () => {
+    const prisma = app.get(PrismaService);
+    const token = `token-${Date.now()}`;
+    const lead = await prisma.lead.create({
+      data: {
+        name: "Pessoa Fictícia",
+        email: "download@example.com",
+        phone: "31900000000",
+        consent: true,
+        consentAt: new Date(),
+        consentVersion: "1",
+        retentionUntil: new Date("2099-01-01"),
+        proposals: {
+          create: {
+            object: "teste",
+            status: "sent",
+            idempotencyKey: token,
+            downloadToken: token,
+            expiresAt: new Date(Date.now() + 86_400_000),
+          },
+        },
+      },
+      include: { proposals: true },
+    });
+    const id = lead.proposals[0]!.id;
+    writeFileSync(join(privateDir(), "proposals", `${id}.pdf`), "%PDF-ficticio");
+
+    const url = `/v1/proposals/${id}/file?token=${token}`;
+    await request(app.getHttpServer()).get(url).expect(200);
+    await request(app.getHttpServer()).get(url).expect(200);
+    await prisma.lead.delete({ where: { id: lead.id } });
+  });
+
   it("publishes two assumption versions on the same day", async () => {
     const prisma = app.get(PrismaService);
     const original = await prisma.assumption.findFirstOrThrow({ where: { active: true } });

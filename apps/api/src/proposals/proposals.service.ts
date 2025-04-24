@@ -86,7 +86,8 @@ export class ProposalsService {
       throw new NotFoundException(`Proposal with id "${id}" not found`);
     }
 
-    if (proposal.status !== "sent") {
+    // "downloaded" continua valendo: o link pode ser usado de novo até expirar.
+    if (proposal.status !== "sent" && proposal.status !== "downloaded") {
       throw new ForbiddenException(`Proposal is not in sent status (current: ${proposal.status})`);
     }
 

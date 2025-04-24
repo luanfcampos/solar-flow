@@ -90,7 +90,7 @@ export default function ProposalPage({
     );
   }
 
-  const isSent = status.status === "sent";
+  const isSent = status.status === "sent" || status.status === "downloaded";
   const hasToken = Boolean(status.downloadToken);
   const expired =
     status.expiresAt && new Date(status.expiresAt) < new Date();
@@ -160,14 +160,6 @@ export default function ProposalPage({
           >
             {downloading ? "Baixando..." : "Baixar proposta (PDF)"}
           </button>
-        </div>
-      )}
-
-      {status.status === "downloaded" && (
-        <div className="p-4 rounded-lg bg-slate-100 border border-slate-200">
-          <p className="text-sm text-slate-600">
-            Sua proposta já foi baixada.
-          </p>
         </div>
       )}
     </main>
