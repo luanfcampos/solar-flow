@@ -19,6 +19,14 @@ interface ProposalPageProps {
   searchParams: { token?: string };
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Em preparação",
+  sent: "Pronta",
+  downloaded: "Baixada",
+  expired: "Link expirado",
+  failed: "Falhou",
+};
+
 export default function ProposalPage({
   params,
   searchParams,
@@ -116,7 +124,7 @@ export default function ProposalPage({
                     : "text-amber-700"
             }`}
           >
-            {status.status}
+            {STATUS_LABELS[status.status] ?? status.status}
           </span>
         </p>
         {status.expiresAt && (

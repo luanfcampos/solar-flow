@@ -102,10 +102,11 @@ export default function RequestProposalPage() {
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="name" className="block text-sm font-medium text-slate-700 mb-1">
               Nome completo
             </label>
             <input
+              id="name"
               name="name"
               type="text"
               required
@@ -114,10 +115,11 @@ export default function RequestProposalPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
               E-mail
             </label>
             <input
+              id="email"
               name="email"
               type="email"
               required
@@ -127,10 +129,11 @@ export default function RequestProposalPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
+          <label htmlFor="phone" className="block text-sm font-medium text-slate-700 mb-1">
             Telefone
           </label>
           <input
+            id="phone"
             name="phone"
             type="tel"
             required
