@@ -24,9 +24,15 @@ export class AdminProposalsController {
 
   @Get(":id/download")
   @ApiOperation({ summary: "URL curta do S3, ou null no modo demo" })
-  async download(@Param("id") id: string): Promise<{ url: string | null }> {
+  async download(
+    @Param("id") id: string,
+    @CurrentUser() user: StaffUser,
+  ): Promise<{ url: string | null }> {
     const proposal = await this.find(id);
-    return { url: await signedProposalUrl(proposal.id, new Date(Date.now() + 300_000)) };
+    const url = await signedProposalUrl(proposal.id, new Date(Date.now() + 300_000));
+    // No modo demo o acesso é registrado quando o arquivo é servido.
+    if (url) await this.logAccess(user, proposal.id);
+    return { url };
   }
 
   // Não altera o status da proposta: o link do cliente continua valendo.
@@ -40,17 +46,21 @@ export class AdminProposalsController {
     const proposal = await this.find(id);
     const path = join(privateDir(), "proposals", `${proposal.id}.pdf`);
     if (!existsSync(path)) throw new NotFoundException("Arquivo da proposta não encontrado");
-    await this.audit.logEvent({
+    await this.logAccess(user, proposal.id);
+    res.set("Content-Type", "application/pdf");
+    res.set("Content-Disposition", `attachment; filename="${proposal.id}.pdf"`);
+    res.send(readFileSync(path));
+  }
+
+  private logAccess(user: StaffUser, proposalId: string): Promise<void> {
+    return this.audit.logEvent({
       type: "proposal_accessed",
       actorRole: user.role,
       actorId: user.sub,
       targetType: "proposal",
-      targetId: proposal.id,
-      summary: "PDF da proposta baixado pelo painel",
+      targetId: proposalId,
+      summary: "PDF da proposta acessado pelo painel",
     });
-    res.set("Content-Type", "application/pdf");
-    res.set("Content-Disposition", `attachment; filename="${proposal.id}.pdf"`);
-    res.send(readFileSync(path));
   }
 
   /** Só propostas geradas têm arquivo; o ID é validado contra o banco. */

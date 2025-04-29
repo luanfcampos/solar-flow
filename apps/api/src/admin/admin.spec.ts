@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import { ValidationPipe } from "@nestjs/common";
 /**
  * Falhas de fila e retenção de leads, com PostgreSQL e Redis reais.
@@ -121,6 +122,38 @@ describe("Admin (e2e)", () => {
     const url = `/v1/proposals/${id}/file?token=${token}`;
     await request(app.getHttpServer()).get(url).expect(200);
     await request(app.getHttpServer()).get(url).expect(200);
+    await prisma.lead.delete({ where: { id: lead.id } });
+  });
+
+  it("audits the signed URL issued to staff when S3 is configured", async () => {
+    const prisma = app.get(PrismaService);
+    const lead = await prisma.lead.create({
+      data: {
+        name: "Pessoa Fictícia",
+        email: "s3@example.com",
+        phone: "31900000000",
+        consent: true,
+        consentAt: new Date(),
+        consentVersion: "1",
+        retentionUntil: new Date("2099-01-01"),
+        proposals: {
+          create: { object: "teste", status: "sent", idempotencyKey: `s3-${Date.now()}` },
+        },
+      },
+      include: { proposals: true },
+    });
+    const id = lead.proposals[0]!.id;
+    vi.stubEnv("AWS_S3_BUCKET", "bucket-ficticio");
+    vi.stubEnv("AWS_REGION", "sa-east-1");
+    vi.stubEnv("AWS_ACCESS_KEY_ID", "chave-ficticia");
+    vi.stubEnv("AWS_SECRET_ACCESS_KEY", "segredo-ficticio");
+    try {
+      const res = await api("get", `proposals/${id}/download`).expect(200);
+      expect(res.body.url).toContain("bucket-ficticio");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    expect(await prisma.auditEvent.count({ where: { targetId: id } })).toBe(1);
     await prisma.lead.delete({ where: { id: lead.id } });
   });
 
