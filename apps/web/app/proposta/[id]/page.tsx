@@ -164,7 +164,7 @@ export default function ProposalPage({
               void handleDownload();
             }}
             disabled={downloading}
-            className="px-4 py-2 text-sm rounded-md bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-green-500"
+            className="px-4 py-2 text-sm rounded-md bg-green-700 text-white hover:bg-green-800 disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-green-500"
           >
             {downloading ? "Baixando..." : "Baixar proposta (PDF)"}
           </button>

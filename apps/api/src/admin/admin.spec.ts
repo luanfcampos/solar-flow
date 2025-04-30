@@ -1,3 +1,5 @@
+import { Queue, Worker } from "bullmq";
+import { Redis } from "ioredis";
 import { vi } from "vitest";
 import { ValidationPipe } from "@nestjs/common";
 /**
@@ -155,6 +157,40 @@ describe("Admin (e2e)", () => {
     }
     expect(await prisma.auditEvent.count({ where: { targetId: id } })).toBe(1);
     await prisma.lead.delete({ where: { id: lead.id } });
+  });
+
+  it("lists a job that really failed and puts it back in the queue", async () => {
+    const connection = new Redis(process.env["REDIS_URL"]!, { maxRetriesPerRequest: null });
+    const queue = new Queue("proposals", { connection });
+    const job = await queue.add("falha-de-teste", {}, { attempts: 1 });
+    const worker = new Worker(
+      "proposals",
+      async () => {
+        throw new Error("falha provocada para pessoa@example.com");
+      },
+      { connection },
+    );
+    try {
+      await vi.waitFor(async () => expect(await job.getState()).toBe("failed"), { timeout: 10_000 });
+      await worker.close();
+
+      const login = await request(app.getHttpServer())
+        .post("/v1/auth/login")
+        .send({ email: "admin@solarflow.demo", password: process.env["SEED_ADMIN_PASSWORD"] })
+        .expect(200);
+      const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+      const list = await request(app.getHttpServer()).get("/v1/admin/jobs/failed").set(auth).expect(200);
+      const failed = list.body.find((item: { id: string }) => item.id === job.id);
+      expect(failed.errorMessage).toContain("[e-mail]");
+
+      await request(app.getHttpServer()).post(`/v1/admin/jobs/${job.id}/retry`).set(auth).expect(201);
+      expect(await job.getState()).toBe("waiting");
+    } finally {
+      await worker.close();
+      await job.remove();
+      await queue.close();
+      await connection.quit();
+    }
   });
 
   it("publishes two assumption versions on the same day", async () => {

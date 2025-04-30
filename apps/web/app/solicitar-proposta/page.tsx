@@ -154,7 +154,7 @@ export default function RequestProposalPage() {
             de acordo com a{" "}
             <a
               href="/privacidade"
-              className="text-blue-600 hover:underline"
+              className="text-blue-700 underline"
               target="_blank"
               rel="noopener noreferrer"
             >
