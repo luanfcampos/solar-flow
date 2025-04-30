@@ -26,9 +26,20 @@ export default function PrivacyPage() {
       </p>
       <h2 className="text-lg font-bold">Compartilhamento</h2>
       <p>
-        No modo demo nada é enviado para fora. Em uma instalação configurada com serviços
-        externos, o armazenamento e o envio de e-mail passam pela AWS e a verificação
-        contra abuso pela Cloudflare.
+        Nome, e-mail e telefone não são enviados para fora no modo demo. Ainda assim,
+        algumas consultas saem do seu computador ou do servidor:
+      </p>
+      <ul className="list-inside list-disc">
+        <li>o CEP digitado é consultado no ViaCEP;</li>
+        <li>
+          ao abrir o mapa, seu navegador pede as imagens da região ao OpenStreetMap;
+        </li>
+        <li>as tarifas são baixadas dos dados abertos da ANEEL, sem dados seus.</li>
+      </ul>
+      <p>
+        Em uma instalação configurada com serviços externos, o armazenamento e o envio
+        de e-mail passam pela AWS, a verificação contra abuso pela Cloudflare e os
+        relatórios de erro, sem dados de contato, pelo Sentry.
       </p>
       <h2 className="text-lg font-bold">Revogação e exclusão</h2>
       <p>
