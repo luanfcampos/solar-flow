@@ -159,6 +159,16 @@ describe("Admin (e2e)", () => {
     await prisma.lead.delete({ where: { id: lead.id } });
   });
 
+  it("refuses the assumptions to a vendor", async () => {
+    const login = await request(app.getHttpServer())
+      .post("/v1/auth/login")
+      .send({ email: "vendedor@solarflow.demo", password: process.env["SEED_VENDOR_PASSWORD"] })
+      .expect(200);
+    const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+    await request(app.getHttpServer()).get("/v1/admin/assumptions").set(auth).expect(403);
+    await request(app.getHttpServer()).put("/v1/admin/assumptions").set(auth).send({}).expect(403);
+  });
+
   it("lists a job that really failed and puts it back in the queue", async () => {
     const connection = new Redis(process.env["REDIS_URL"]!, { maxRetriesPerRequest: null });
     const queue = new Queue("proposals", { connection });

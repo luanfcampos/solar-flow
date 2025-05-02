@@ -47,7 +47,7 @@ navegador ──> apps/web (Next.js) ──> apps/api (NestJS) ──> PostgreSQ
 - A API recalcula todos os resultados com `packages/solar-engine`; totais enviados pelo navegador são ignorados.
 - Cada simulação guarda as premissas usadas. Editar premissas cria outra simulação e o link antigo não muda.
 - O pedido de proposta grava o contato e a intenção de envio juntos; uma varredura recoloca na fila o que ficou pendente.
-- A equipe da instaladora usa `/painel`. Vendedores veem leads e premissas; só o administrador publica premissas e reprocessa falhas, e a API aplica a mesma regra.
+- A equipe da instaladora usa `/painel`. Vendedores atendem os leads; só o administrador lê e publica premissas e reprocessa falhas, e a API aplica a mesma regra.
 
 ## Como utilizar
 

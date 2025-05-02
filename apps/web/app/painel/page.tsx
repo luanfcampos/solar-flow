@@ -51,9 +51,8 @@ export default function PanelPage() {
             {(
               [
                 ["leads", "Leads"],
-                ["premissas", "Premissas"],
-                // A fila de falhas é restrita ao administrador, também na API.
-                ...(user.role === "admin" ? ([["falhas", "Falhas"]] as const) : []),
+                // Premissas e falhas são restritas ao administrador, também na API.
+                ...(user.role === "admin" ? ([["premissas", "Premissas"], ["falhas", "Falhas"]] as const) : []),
               ] as const
             ).map(([id, label]) => (
               <button key={id} type="button" onClick={() => setSection(id)}
@@ -64,7 +63,7 @@ export default function PanelPage() {
             ))}
           </nav>
           {section === "leads" && <LeadsPanel />}
-          {section === "premissas" && <AssumptionsPanel canPublish={user.role === "admin"} />}
+          {section === "premissas" && <AssumptionsPanel />}
           {section === "falhas" && <FailuresPanel />}
         </>
       )}

@@ -37,12 +37,13 @@ test.describe("painel da instaladora", () => {
     await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
   });
 
-  test("vendedor não publica premissas nem vê as falhas", async ({ page, request }) => {
+  test("vendedor não acessa premissas nem falhas", async ({ page, request }) => {
     const login = await request.post(`${API}/v1/auth/login`, {
       data: { email: "vendedor@solarflow.demo", password },
     });
     const { accessToken } = (await login.json()) as { accessToken: string };
     const headers = { Authorization: `Bearer ${accessToken}` };
+    expect((await request.get(`${API}/v1/admin/assumptions`, { headers })).status()).toBe(403);
     expect((await request.put(`${API}/v1/admin/assumptions`, { headers, data: {} })).status()).toBe(403);
     expect((await request.get(`${API}/v1/admin/jobs/failed`, { headers })).status()).toBe(403);
 
@@ -50,9 +51,8 @@ test.describe("painel da instaladora", () => {
     await page.getByLabel("E-mail").fill("vendedor@solarflow.demo");
     await page.getByLabel("Senha").fill(password!);
     await page.getByRole("button", { name: "Entrar" }).click();
-    await page.getByRole("button", { name: "Premissas" }).click();
-    await expect(page.getByText(/Versão ativa/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Publicar nova versão" })).toHaveCount(0);
+    await expect(page.getByText("Perfil: Vendedor")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Premissas" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Falhas" })).toHaveCount(0);
   });
 

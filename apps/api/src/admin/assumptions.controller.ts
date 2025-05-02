@@ -25,7 +25,7 @@ export class AssumptionsController {
   constructor(private readonly assumptionsService: AssumptionsService) {}
 
   @Get()
-  @Roles("admin", "sales")
+  @Roles("admin")
   @ApiOperation({ summary: "Lista versões de premissas" })
   @ApiResponse({ status: 200, description: "Lista de versões de premissas" })
   @ApiResponse({ status: 401, description: "Não autenticado" })
