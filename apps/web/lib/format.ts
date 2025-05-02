@@ -1,7 +1,18 @@
-/** Formatação brasileira dos valores que a API devolve como texto. */
+/**
+ * Formatação brasileira dos valores que a API devolve como texto. Os
+ * formatadores são reaproveitados: criar um por célula pesa nas tabelas.
+ */
 
-export const num = (value: string | number, digits = 2): string =>
-  Number(value).toLocaleString("pt-BR", { maximumFractionDigits: digits });
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const decimals = new Map<number, Intl.NumberFormat>();
 
-export const brl = (value: string | number): string =>
-  Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export function num(value: string | number, digits = 2): string {
+  let format = decimals.get(digits);
+  if (!format) {
+    format = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: digits });
+    decimals.set(digits, format);
+  }
+  return format.format(Number(value));
+}
+
+export const brl = (value: string | number): string => currency.format(Number(value));
