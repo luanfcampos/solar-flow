@@ -50,3 +50,7 @@ prisma/migrations/
 .turbo/
 # Relatórios do Lighthouse
 .lighthouseci/
+
+# Resultados do Playwright
+test-results/
+playwright-report/
