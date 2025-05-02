@@ -16,11 +16,12 @@ Não atende consumidores do grupo A, financiamento, sistemas com bateria nem int
 | Camada | Tecnologias |
 |--------|-------------|
 | Linguagem e base | TypeScript, Node.js 22.14.0, pnpm 10.5.1 |
-| Interface web | Next.js, React, Tailwind CSS, TanStack Query, Recharts, MapLibre GL |
+| Interface web | Next.js, React, Tailwind CSS, TanStack Query, MapLibre GL |
 | API | NestJS com Express, Swagger |
 | Dados e fila | PostgreSQL 17.4, Prisma, Redis 7.4.2, BullMQ |
 | Propostas | React PDF, AWS S3 e SES (opcionais) |
-| Testes | Vitest, Playwright, axe |
+| Observabilidade | Pino, Sentry (opcional) |
+| Testes | Vitest, fast-check, Testing Library, Playwright, axe, Lighthouse CI |
 
 O repositório é um monorepo pnpm:
 
@@ -31,6 +32,22 @@ O repositório é um monorepo pnpm:
 | `apps/worker` | Processo que gera as propostas em PDF |
 | `packages/solar-engine` | Cálculos de dimensionamento, compensação e finanças |
 | `packages/database` | Schema, migrações e dados de demonstração |
+
+## Arquitetura
+
+```
+navegador ──> apps/web (Next.js) ──> apps/api (NestJS) ──> PostgreSQL
+                                          │
+                                          └─> Redis (BullMQ) ──> apps/worker
+                                                                   ├─> PDF privado (disco local ou S3)
+                                                                   ├─> e-mail (caixa local ou SES)
+                                                                   └─> tarifas da ANEEL, toda semana
+```
+
+- A API recalcula todos os resultados com `packages/solar-engine`; totais enviados pelo navegador são ignorados.
+- Cada simulação guarda as premissas usadas. Editar premissas cria outra simulação e o link antigo não muda.
+- O pedido de proposta grava o contato e a intenção de envio juntos; uma varredura recoloca na fila o que ficou pendente.
+- A equipe da instaladora usa `/painel`. Vendedores veem leads e premissas; só o administrador publica premissas e reprocessa falhas, e a API aplica a mesma regra.
 
 ## Como utilizar
 
@@ -98,3 +115,75 @@ pnpm dev
 A proposta é enviada por e-mail com um link válido por sete dias. `WEB_URL` define o endereço usado nesse link.
 
 Sem AWS configurada, os PDFs ficam em um diretório `private/` e os e-mails vão para uma caixa de saída local, sem envio real. O `seed` cria os usuários de demonstração `vendedor@solarflow.demo` e `admin@solarflow.demo`, com as senhas informadas em `SEED_VENDOR_PASSWORD` e `SEED_ADMIN_PASSWORD` (mínimo de 12 caracteres). Sem essas variáveis, os usuários não são criados.
+
+## Fontes de dados
+
+| Dado | Fonte | Referência | Uso e licença |
+|------|-------|------------|---------------|
+| Irradiação solar | [Atlas Brasileiro de Energia Solar, INPE/LABREN](https://labren.ccst.inpe.br/atlas_2017.html), 2ª edição, global horizontal | 2017 | Citação obrigatória; reprodução para fins comerciais exige autorização do INPE. O arquivo não é redistribuído aqui |
+| Tarifas (TE, TUSD) | [ANEEL, tarifas homologadas](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | vigentes na data da importação | ODbL |
+| Fio B | [ANEEL, componentes tarifárias](https://dadosabertos.aneel.gov.br/pt_BR/dataset/componentes-tarifarias) (`TUSD_FioB`) | mesma vigência | ODbL |
+| Endereço | [ViaCEP](https://viacep.com.br/) | consulta em tempo real | serviço público |
+| Mapa | OpenStreetMap | sob demanda | © colaboradores do OpenStreetMap |
+| Transição do Fio B | [Lei 14.300/2022](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14300.htm), art. 27 | 2023 a 2028 | |
+| Disponibilidade mínima | [REN ANEEL 1.000/2021](https://www2.aneel.gov.br/cedoc/ren20211000.pdf), art. 291 | | |
+
+Sem as importações, o `seed` usa irradiação de demonstração para a região de Viçosa e a simulação usa tarifas fictícias, ambas identificadas como "Demonstração" na tela e no PDF. A UF de cada distribuidora vem do CNPJ (sede), porque a base de tarifas não a informa.
+
+## Limitações
+
+- Estimativa educacional, sem impostos, bandeiras, iluminação pública ou substituição do inversor.
+- Autoconsumo simultâneo é uma premissa editável: dados mensais não permitem calculá-lo.
+- De 2029 em diante a parcela do Fio B não está definida. O padrão de 100% é um cenário, editável.
+- Não há tratamento das unidades enquadradas no art. 26 da Lei 14.300 nem de outros casos especiais.
+- Custo por Wp, degradação, reajuste, desconto e fator de emissão são valores de demonstração. O fator de emissão (0,106 tCO₂/MWh) não foi conferido com a série do MCTI.
+- A orientação do telhado usa um modelo simplificado. A comparação com o PVGIS não foi feita, porque o serviço estava indisponível.
+- Apenas o subgrupo B1 residencial e o B3, na modalidade convencional.
+- S3, SES, Turnstile e Sentry foram testados sem acesso aos serviços reais.
+- As versões fixadas do Next.js têm vulnerabilidades publicadas. Não exponha esta versão à internet.
+
+## Testes
+
+```bash
+pnpm test:ci    # unidade e integração; exige PostgreSQL e Redis exclusivos para teste
+pnpm lint && pnpm typecheck
+
+# Navegador: com a API e o worker em execução e o build feito
+pnpm --filter @solar-flow/web exec playwright install chromium
+pnpm --filter @solar-flow/web exec playwright test
+
+# Orçamentos de desempenho: com a API e a interface em execução
+pnpm exec lhci autorun
+```
+
+Os testes de navegador criam simulações e leads fictícios no banco em uso. O motor é conferido por testes de propriedade e por uma planilha de casos calculados à parte (`packages/solar-engine/reference/casos.csv`).
+
+## Desempenho
+
+Medições em um AMD Ryzen 3 3200U (4 threads, 13 GB), com tudo na mesma máquina.
+
+Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiação (`node apps/api/scripts/measure-latency.mjs`):
+
+| Simultâneas | Requisições | p50 | p95 | p99 |
+|-------------|-------------|-----|-----|-----|
+| 1 | 500 | 50 ms | 62 ms | 71 ms |
+| 10 | 500 | 328 ms | 464 ms | 523 ms |
+| 50 | 1.000 | 1.549 ms | 1.737 ms | 2.370 ms |
+
+A meta de p95 de 200 ms só é atingida com pouca concorrência: a API roda em um único processo.
+
+Lighthouse no perfil móvel simulado, mediana de três execuções:
+
+| Rota | LCP | CLS | TBT | JavaScript transferido |
+|------|-----|-----|-----|------------------------|
+| `/` | 1,6 s | 0 | 147 ms | 130 kB |
+| `/simulacao` | 2,1 s | 0 | 145 ms | 140 kB |
+| `/comparar` | 1,6 s | 0 | 138 ms | 134 kB |
+| `/painel` | 1,6 s | 0 | 115 ms | 140 kB |
+| `/resultado/[id]` | 1,6 s | 0 | 188 ms | 135 kB |
+
+O TBT de `/resultado` variou entre 148 e 257 ms entre execuções, com limite de 200 ms. TBT é medida de laboratório: não há dados de INP de uso real.
+
+## Privacidade
+
+Contato só é pedido na proposta, com consentimento. O rascunho no navegador não guarda contato e o link público não expõe endereço nem coordenadas. Pedidos com mais de doze meses são excluídos com os arquivos, e a trilha de auditoria não contém dados pessoais. A lista de consultas externas está em `/privacidade`. É uma política de demonstração, a revisar antes de qualquer uso real.
