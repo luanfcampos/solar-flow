@@ -70,7 +70,7 @@ describe("calculateAnnualEmissions", () => {
       new Decimal("0.5"),
       DEFAULT_SIN_EMISSION_FACTOR
     );
-    expect(result.source.name).toBe("MCTI - Fator de Emissão do SIN");
+    expect(result.source.name).toContain("Demonstração");
     expect(result.source.unit).toBe("tCO₂/MWh");
     expect(result.source.year).toBe(2025);
   });

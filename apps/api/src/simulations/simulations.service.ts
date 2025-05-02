@@ -30,9 +30,6 @@ const DEFAULT_MODULE: ModuleSpec = { wp: 500, area: 2.2 };
 /** Default performance ratio (80%). */
 const DEFAULT_PR: PerformanceRatio = { value: 0.80, description: "System losses (inverter, wiring, soiling, etc.)" };
 
-/** Default calculation year (2025, non-leap). */
-
-
 /** Farthest irradiation point accepted as representative of a site. */
 const MAX_IRRADIANCE_DISTANCE_KM = 50;
 

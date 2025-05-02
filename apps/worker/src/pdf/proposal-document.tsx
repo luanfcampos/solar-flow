@@ -304,8 +304,7 @@ export function ProposalDocument({
           <Text style={styles.bold}>Tarifas:</Text> {c.tariffSource}
         </Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>Fator de emissão:</Text> MCTI - Sistema Interligado
-          Nacional (SIN)
+          <Text style={styles.bold}>Fator de emissão:</Text> valor de demonstração, não conferido com o MCTI
         </Text>
 
         <Text style={styles.title}>7. Limitações</Text>

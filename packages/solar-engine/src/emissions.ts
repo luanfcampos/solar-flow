@@ -27,13 +27,16 @@ export interface EmissionFactorSource {
   version: string;
 }
 
-/** Default SIN emission factor from MCTI */
+/**
+ * Demonstration value for the SIN emission factor. It has not been checked
+ * against a published MCTI series, so no reference year or method is claimed.
+ */
 export const DEFAULT_SIN_EMISSION_FACTOR: EmissionFactorSource = {
-  name: "MCTI - Fator de Emissão do SIN",
+  name: "Demonstração - fator de emissão do SIN não conferido",
   url: "https://www.gov.br/mcti/pt-br",
   year: 2025,
   unit: "tCO₂/MWh",
-  methodology: "Fator de emissão média do Sistema Interligado Nacional",
+  methodology: "Valor ilustrativo; substituir pela série publicada pelo MCTI",
   isCo2e: false,
   collectionDate: "2025-01-01",
   version: "1.0",
