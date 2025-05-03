@@ -16,6 +16,10 @@ const outbox = resolve(
 );
 
 async function expectAccessible(page: Page): Promise<void> {
+  // Mede a página parada: o título pode chegar depois do conteúdo e um botão
+  // recém-habilitado ainda está mudando de opacidade.
+  await expect(page).toHaveTitle(/SolarFlow/);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
