@@ -286,12 +286,14 @@ export class SimulationsService {
     latitude: number,
     longitude: number,
   ): Promise<MonthlyIrradiance> {
-    // Bounding box slightly larger than the accepted distance
+    // Bounding box slightly larger than the accepted distance. It holds about
+    // two hundred atlas points, so only what picks one of them is read here.
     const points = await this.prisma.irradiancePoint.findMany({
       where: {
         latitude: { gte: latitude - 0.6, lte: latitude + 0.6 },
         longitude: { gte: longitude - 0.7, lte: longitude + 0.7 },
       },
+      select: { id: true, latitude: true, longitude: true, source: true },
     });
     const nearest = points
       .map((point) => ({
@@ -309,7 +311,10 @@ export class SimulationsService {
           "A base de demonstração cobre a região de Viçosa, MG.",
       );
     }
-    return { ...this.pointToIrradiance(nearest.point), distanceKm: nearest.km };
+    const chosen = await this.prisma.irradiancePoint.findUniqueOrThrow({
+      where: { id: nearest.point.id },
+    });
+    return { ...this.pointToIrradiance(chosen), distanceKm: nearest.km };
   }
 
   private pointToIrradiance(point: {
