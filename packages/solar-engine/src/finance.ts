@@ -223,23 +223,22 @@ export function calculateIrr(
 ): Decimal | null {
   const flows = cashFlows.map((cf) => cf.netCashFlow);
 
-  // NPV function at rate r
-  const npvAt = (r: number): Decimal => {
-    let npv = new Decimal(0);
-    for (let i = 0; i < flows.length; i++) {
-      npv = npv.plus(new Decimal(flows[i]!).dividedBy(new Decimal(1).plus(r).pow(i)));
-    }
-    return npv;
-  };
+  // NPV at rate r, by Horner's rule. The rate is not money and only the sign
+  // and the size of the result steer the search, so plain numbers are enough
+  // and much cheaper than Decimal powers.
+  const values = flows.map((f) => f.toNumber());
+  const npvAt = (r: number): number =>
+    values.reduceRight((npv, flow) => npv / (1 + r) + flow, 0);
 
   // Check for sign change: need at least one positive and one negative flow
   const hasPositive = flows.some((f) => f.gt(0));
   const hasNegative = flows.some((f) => f.lt(0));
   if (!hasPositive || !hasNegative) return null;
 
-  // Check if IRR = 0 is a solution
-  const npvAtZero = npvAt(0);
-  if (npvAtZero.equals(0)) return new Decimal(0);
+  // Check if IRR = 0 is a solution, summed in Decimal to stay exact
+  if (flows.reduce((sum, f) => sum.plus(f), new Decimal(0)).isZero()) {
+    return new Decimal(0);
+  }
 
   // Bisection method between -0.99 and 5.0 (IRR between -99% and 500%)
   let low = -0.99;
@@ -248,19 +247,19 @@ export function calculateIrr(
   let npvHigh = npvAt(high);
 
   // If same sign at bounds, no IRR in range
-  if (npvLow.gt(0) && npvHigh.gt(0)) return null;
-  if (npvLow.lt(0) && npvHigh.lt(0)) return null;
+  if (npvLow > 0 && npvHigh > 0) return null;
+  if (npvLow < 0 && npvHigh < 0) return null;
 
   let mid = 0;
-  let npvMid = new Decimal(0);
+  let npvMid = 0;
 
   for (let iter = 0; iter < 100; iter++) {
     mid = (low + high) / 2;
     npvMid = npvAt(mid);
 
-    if (npvMid.abs().lessThan(new Decimal("0.01"))) break;
+    if (Math.abs(npvMid) < 0.01) break;
 
-    if ((npvLow.gt(0) && npvMid.gt(0)) || (npvLow.lt(0) && npvMid.lt(0))) {
+    if ((npvLow > 0 && npvMid > 0) || (npvLow < 0 && npvMid < 0)) {
       low = mid;
       npvLow = npvMid;
     } else {

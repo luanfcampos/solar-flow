@@ -224,6 +224,11 @@ describe("projectInvestment", () => {
 });
 
 describe("calculateIrr", () => {
+  it("returns zero when the flows cancel out exactly, despite binary fractions", () => {
+    const flows = [-0.3, 0.1, 0.2].map((v) => ({ netCashFlow: new Decimal(v) }));
+    expect(calculateIrr(flows)?.toNumber()).toBe(0);
+  });
+
   it("returns null for all positive cash flows", () => {
     const flows = [
       { year: 0, netCashFlow: new Decimal(100) },
