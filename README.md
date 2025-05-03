@@ -167,10 +167,10 @@ Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiaçã
 | Simultâneas | Requisições | p50 | p95 | p99 |
 |-------------|-------------|-----|-----|-----|
 | 1 | 500 | 33 ms | 45 ms | 54 ms |
-| 10 | 500 | 170 ms | 228 ms | 263 ms |
+| 10 | 500 | 170 a 186 ms | 228 a 291 ms | 263 a 343 ms |
 | 50 | 1.000 | 895 ms | 1.090 ms | 1.155 ms |
 
-A meta de p95 de 200 ms é atingida com pouca concorrência; com 10 requisições simultâneas fica pouco acima. A API roda em um único processo, e o tempo é gasto principalmente nos cálculos decimais. A medição não informa distribuidora, então não inclui a consulta de tarifa.
+A linha de 10 simultâneas mostra a faixa observada em várias rodadas do mesmo código. A meta de p95 de 200 ms é atingida com uma requisição por vez, mas não com 10. A API roda em um único processo, e o tempo é gasto principalmente nos cálculos decimais. A medição não informa distribuidora, então não inclui a consulta de tarifa.
 
 Lighthouse no perfil móvel simulado, mediana de três execuções:
 
@@ -180,9 +180,9 @@ Lighthouse no perfil móvel simulado, mediana de três execuções:
 | `/simulacao` | 2,1 s | 0 | 128 ms | 140 kB |
 | `/comparar` | 2,1 s | 0 | 157 ms | 134 kB |
 | `/painel` | 1,6 s | 0 | 126 ms | 140 kB |
-| `/resultado/[id]` | 1,6 s | 0 | 154 ms | 135 kB |
+| `/resultado/[id]` | 1,6 s | 0 | 154 a 351 ms | 135 kB |
 
-A tabela é de uma rodada em que todas as rotas ficaram dentro dos limites. Em outras duas, com a máquina compartilhada com outros processos, o TBT de `/resultado` teve mediana de 291 e 351 ms (limite de 200), e outras rotas também subiram. TBT é medida de laboratório: não há dados de INP de uso real.
+O TBT de `/resultado` teve medianas de 154, 291 e 351 ms em três rodadas, com limite de 200 ms: a rota não cumpre o orçamento de forma estável. Os demais valores são da primeira rodada; na segunda, `/` e `/painel` também passaram do limite. TBT é medida de laboratório: não há dados de INP de uso real.
 
 ## Privacidade
 
