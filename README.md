@@ -48,6 +48,7 @@ navegador ──> apps/web (Next.js) ──> apps/api (NestJS) ──> PostgreSQ
 - Cada simulação guarda as premissas usadas. Editar premissas cria outra simulação e o link antigo não muda.
 - O pedido de proposta grava o contato e a intenção de envio juntos; uma varredura recoloca na fila o que ficou pendente.
 - A equipe da instaladora usa `/painel`. Vendedores atendem os leads; só o administrador lê e publica premissas e reprocessa falhas, e a API aplica a mesma regra.
+- A API limita por IP os pedidos de proposta (10 por minuto) e as simulações (60 por minuto). Atrás de um proxy, é preciso configurar o repasse do IP do cliente, ou todos dividem a mesma cota.
 
 ## Como utilizar
 
@@ -162,7 +163,7 @@ Os testes de navegador criam simulações e leads fictícios no banco em uso. O 
 
 Medições em um AMD Ryzen 3 3200U (4 threads, 13 GB), com tudo na mesma máquina.
 
-Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiação (`node apps/api/scripts/measure-latency.mjs`):
+Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiação (`node apps/api/scripts/measure-latency.mjs`, com a API iniciada com `SIMULATION_RATE_LIMIT_MAX_REQUESTS` acima do total de requisições):
 
 | Simultâneas | Requisições | p50 | p95 | p99 |
 |-------------|-------------|-----|-----|-----|

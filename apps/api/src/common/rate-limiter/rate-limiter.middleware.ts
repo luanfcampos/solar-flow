@@ -23,7 +23,7 @@ export class RateLimiterMiddleware implements NestMiddleware {
     res.setHeader("RateLimit-Reset", String(result.resetIn));
 
     if (!result.allowed) {
-      this.logger.warn(`Limite de taxa excedido para IP ${ip}`);
+      this.logger.warn(`Limite de taxa excedido em ${req.method} ${req.baseUrl}`);
       res.status(429).json({
         statusCode: 429,
         error: "Too Many Requests",

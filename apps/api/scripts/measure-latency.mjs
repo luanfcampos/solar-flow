@@ -2,6 +2,8 @@
  * Mede a latência de POST /v1/simulations contra uma API em execução.
  * Uso: node scripts/measure-latency.mjs [total] [simultâneas]
  * Cada requisição grava uma simulação: use apenas em banco de desenvolvimento.
+ * A API limita simulações por IP: inicie-a com SIMULATION_RATE_LIMIT_MAX_REQUESTS
+ * maior que o total a enviar.
  */
 
 const url = `${process.env.API_URL ?? "http://localhost:3333"}/v1/simulations`;

@@ -28,6 +28,9 @@ export const validationSchema = Joi.object({
   AWS_S3_BUCKET: Joi.string().optional(),
   AWS_SES_REGION: Joi.string().optional(),
   AWS_SES_FROM_EMAIL: Joi.string().email().optional(),
+  RATE_LIMIT_WINDOW_SECONDS: Joi.number().integer().min(1).default(60),
+  RATE_LIMIT_MAX_REQUESTS: Joi.number().integer().min(1).default(10),
+  SIMULATION_RATE_LIMIT_MAX_REQUESTS: Joi.number().integer().min(1).default(60),
   TURNSTILE_SECRET_KEY: Joi.string().optional(),
   SENTRY_DSN: Joi.string().uri().optional(),
 });

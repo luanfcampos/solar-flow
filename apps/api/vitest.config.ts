@@ -16,6 +16,8 @@ export default defineConfig({
     globals: true,
     // Os arquivos compartilham o mesmo PostgreSQL e Redis.
     fileParallelism: false,
+    // Muitas simulações saem do mesmo IP; o limite tem teste próprio.
+    env: { SIMULATION_RATE_LIMIT_MAX_REQUESTS: "10000" },
     include: ["**/*.spec.ts", "**/*.test.ts"],
     exclude: [
       "**/node_modules/**",

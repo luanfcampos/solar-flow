@@ -30,6 +30,7 @@ export class SimulationsController {
     type: SimulationDto,
   })
   @ApiResponse({ status: 400, description: "Invalid input" })
+  @ApiResponse({ status: 429, description: "Too many requests from this IP" })
   create(@Body() dto: CreateSimulationDto): Promise<SimulationDto> {
     return this.simulationsService.create(dto);
   }
