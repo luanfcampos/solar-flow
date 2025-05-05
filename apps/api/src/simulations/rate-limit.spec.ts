@@ -65,4 +65,13 @@ describe("Simulation rate limit", () => {
     expect(lead.status).not.toBe(429);
     expect(lead.headers["ratelimit-limit"]).not.toBe("2");
   });
+
+  it("gives an expiry back to a counter that lost it", async () => {
+    const redis = new Redis(REDIS_URL);
+    const [key] = await redis.keys("solarflow:rate_limit:simulations:*");
+    await redis.persist(key!);
+    await post("/v1/simulations");
+    expect(await redis.ttl(key!)).toBeGreaterThan(0);
+    await redis.quit();
+  });
 });

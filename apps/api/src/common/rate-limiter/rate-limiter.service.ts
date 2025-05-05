@@ -55,10 +55,11 @@ export class RateLimiterService implements OnModuleDestroy {
     let count: number;
     try {
       count = await this.redis.incr(key);
-      if (count === 1) {
+      const ttl = await this.redis.ttl(key);
+      // Contador sem prazo (novo, ou um comando anterior falhou) bloquearia o IP para sempre.
+      if (ttl < 0) {
         await this.redis.expire(key, this.windowSeconds);
       }
-      const ttl = await this.redis.ttl(key);
       return {
         allowed: count <= this.maxRequests,
         limit: this.maxRequests,
