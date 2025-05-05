@@ -7,7 +7,7 @@
 
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createLead, type CreateLeadInput } from "../../lib/api";
 import { TurnstileWidget } from "../../components/turnstile-widget";
 
@@ -18,6 +18,12 @@ export default function RequestProposalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
+  // undefined até o endereço ser lido no navegador; null quando não há simulação.
+  const [simulationId, setSimulationId] = useState<string | null>();
+  useEffect(() => {
+    setSimulationId(new URLSearchParams(window.location.search).get("simulacao") || null);
+  }, []);
+
   const [token, setToken] = useState("");
   const [resetSignal, setResetSignal] = useState(0);
 
@@ -27,6 +33,7 @@ export default function RequestProposalPage() {
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      if (!simulationId) return;
       setSubmitting(true);
       setMessage(null);
       try {
@@ -38,8 +45,7 @@ export default function RequestProposalPage() {
           phone: (formDataObj.get("phone") as string) ?? "",
           consent: formDataObj.get("consent") === "on",
           consentVersion: "v1.0.0",
-          simulationId:
-            new URLSearchParams(window.location.search).get("simulacao") ?? undefined,
+          simulationId,
         };
 
         const body = JSON.stringify(input);
@@ -69,7 +75,7 @@ export default function RequestProposalPage() {
         setResetSignal((n) => n + 1);
       }
     },
-    [token],
+    [simulationId, token],
   );
 
   return (
@@ -94,7 +100,18 @@ export default function RequestProposalPage() {
         </div>
       )}
 
+      {simulationId === null && (
+        <p className="p-4 rounded-md bg-amber-50 border border-amber-200 text-amber-900">
+          A proposta é montada a partir de uma simulação.{" "}
+          <a href="/simulacao" className="text-blue-700 underline">
+            Faça a sua simulação
+          </a>{" "}
+          e peça a proposta na tela de resultado.
+        </p>
+      )}
+
       <form
+        hidden={simulationId === null}
         onSubmit={(e) => {
           void handleSubmit(e);
         }}

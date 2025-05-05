@@ -35,10 +35,10 @@ export class CreateLeadDto {
   @MinLength(1)
   consentVersion!: string;
 
-  /** ID público da simulação de origem (opcional). Vincula a proposta aos cálculos. */
-  @IsOptional()
+  /** ID público da simulação de origem. O PDF é montado com os cálculos dela. */
   @IsString()
-  simulationId?: string;
+  @MinLength(1)
+  simulationId!: string;
 
   /** Token do Cloudflare Turnstile (validado no backend em produção). */
   @IsOptional()

@@ -172,7 +172,7 @@ describe("processSendProposalJob", () => {
               phone: "+55 31 99999-0000",
               consentVersion: "v1.0.0",
             },
-            simulation: null,
+            simulation: {},
           };
         },
         updateMany: async () => ({ count: 0 }),
@@ -211,6 +211,24 @@ describe("processSendProposalJob", () => {
     expect(updates.length).toBe(1);
   });
 
+  it("não gera PDF para proposta sem simulação e a marca como falha", async () => {
+    const updates: unknown[] = [];
+    let uploads = 0;
+    const prisma = {
+      proposal: {
+        findUnique: async () => ({ id: "proposal-001", status: "pending", downloadToken: null, simulation: null }),
+        update: async (args: { data: unknown }) => updates.push(args.data),
+      },
+    } as unknown as PrismaClient;
+    const storage = { upload: async () => ++uploads } as unknown as StoragePort;
+
+    await expect(
+      processSendProposalJob({ prisma, storage, mail }, { data: { proposalId: "proposal-001", leadId: "lead-001" } }),
+    ).rejects.toThrow(/sem simulação/);
+    expect(updates).toEqual([{ status: "failed" }]);
+    expect(uploads).toBe(0);
+  });
+
   it("deve lançar erro quando a proposta não existe", async () => {
     const prisma = {
       proposal: {
@@ -244,7 +262,7 @@ describe("processSendProposalJob", () => {
               phone: "+55 31 99999-0000",
               consentVersion: "v1.0.0",
             },
-            simulation: null,
+            simulation: {},
           };
         },
       },
@@ -282,7 +300,7 @@ describe("processSendProposalJob", () => {
               phone: "+55 31 99999-0000",
               consentVersion: "v1.0.0",
             },
-            simulation: null,
+            simulation: {},
           };
         },
         updateMany: async () => ({ count: 0 }),
@@ -331,7 +349,7 @@ describe("entrega do e-mail", () => {
       downloadToken: null as string | null,
       expiresAt: null as Date | null,
       lead: { name: "Maria", email: "maria@exemplo.com.br", phone: "0", consentVersion: "v1.0.0" },
-      simulation: null,
+      simulation: {},
     };
     const prisma = {
       proposal: {

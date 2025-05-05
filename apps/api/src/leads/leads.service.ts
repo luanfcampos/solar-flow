@@ -63,16 +63,12 @@ export class LeadsService {
     }
 
     // O cliente só conhece o ID público; a chave estrangeira usa o ID interno.
-    let simulationId: string | null = null;
-    if (dto.simulationId) {
-      const simulation = await this.prisma.simulation.findUnique({
-        where: { publicId: dto.simulationId },
-        select: { id: true },
-      });
-      if (!simulation) {
-        throw new BadRequestException("Simulação não encontrada");
-      }
-      simulationId = simulation.id;
+    const simulation = await this.prisma.simulation.findUnique({
+      where: { publicId: dto.simulationId },
+      select: { id: true },
+    });
+    if (!simulation) {
+      throw new BadRequestException("Simulação não encontrada");
     }
 
     const now = new Date();
@@ -102,7 +98,7 @@ export class LeadsService {
           object: "SolarFlow proposta de simulação fotovoltaica",
           idempotencyKey: key,
           bodyHash,
-          simulationId,
+          simulationId: simulation.id,
         },
       });
 

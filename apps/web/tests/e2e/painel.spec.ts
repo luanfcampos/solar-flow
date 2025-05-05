@@ -11,8 +11,18 @@ test.describe("painel da instaladora", () => {
 
   test("vendedor entra, busca o lead, muda o status e sai", async ({ page, request }, info) => {
     const email = `painel-${info.project.name}-${Date.now()}@example.com`;
+    const simulation = await request.post(`${API}/v1/simulations`, {
+      data: {
+        latitude: -20.7587,
+        longitude: -42.8666,
+        connectionType: "monofasico",
+        monthlyConsumption: 300,
+        roof: { azimuth: 0, tilt: 20 },
+      },
+    });
+    const { publicId: simulationId } = (await simulation.json()) as { publicId: string };
     const created = await request.post(`${API}/v1/leads`, {
-      data: { name: "Pessoa Fictícia", email, phone: "31900000000", consent: true, consentVersion: "v1" },
+      data: { name: "Pessoa Fictícia", email, phone: "31900000000", consent: true, consentVersion: "v1", simulationId },
     });
     expect(created.ok()).toBeTruthy();
 

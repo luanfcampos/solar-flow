@@ -62,4 +62,12 @@ test.describe("Simulador SolarFlow", () => {
     await page.locator("canvas").click({ position: { x: 20, y: 20 } });
     await expect(page.locator("#latitude")).not.toHaveValue(before);
   });
+
+  test("pedir proposta sem simulação leva ao simulador", async ({ page }) => {
+    await page.goto("/solicitar-proposta");
+    await expect(page.getByRole("link", { name: "Faça a sua simulação" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Solicitar proposta" })).toBeHidden();
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
+    expect(violations).toEqual([]);
+  });
 });

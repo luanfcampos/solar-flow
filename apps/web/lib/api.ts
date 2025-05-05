@@ -150,7 +150,7 @@ export interface CreateLeadInput {
   consent: boolean;
   consentVersion: string;
   /** ID público da simulação de origem. */
-  simulationId?: string;
+  simulationId: string;
   turnstileToken?: string;
 }
 

@@ -5,7 +5,7 @@
  * PDFs nem reenviar mensagens.
  */
 
-import { Worker } from "bullmq";
+import { UnrecoverableError, Worker } from "bullmq";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import { randomUUID } from "crypto";
@@ -244,6 +244,12 @@ export async function processSendProposalJob(
   }
 
   let token = proposal.downloadToken;
+
+  // Sem simulação não há cálculo: o PDF sairia zerado.
+  if (!proposal.simulation && !token) {
+    await ctx.prisma.proposal.update({ where: { id: proposal.id }, data: { status: "failed" } });
+    throw new UnrecoverableError("Proposta sem simulação vinculada");
+  }
 
   // Já gerado: não duplica o PDF (idempotência do processamento).
   if (proposal.status === "pending") {

@@ -31,6 +31,7 @@ describe("Leads (e2e)", () => {
     phone: "+55 31 99999-0000",
     consent: true,
     consentVersion: "v1.0.0",
+    simulationId: "", // preenchido no beforeAll
   };
 
   function track(response: { status: number; body: { lead?: { id: string } } }): void {
@@ -68,6 +69,18 @@ describe("Leads (e2e)", () => {
       await redis.del(...rateKeys);
     }
     await redis.quit();
+
+    const simulation = await request(app.getHttpServer())
+      .post("/v1/simulations")
+      .send({
+        latitude: -20.7587,
+        longitude: -42.8666,
+        connectionType: "monofasico",
+        monthlyConsumption: 250,
+        roof: { azimuth: 0, tilt: 20 },
+      })
+      .expect(201);
+    baseLead.simulationId = simulation.body.publicId as string;
   });
 
   afterAll(async () => {
@@ -101,6 +114,11 @@ describe("Leads (e2e)", () => {
         .post("/v1/leads")
         .send({ ...baseLead, consent: false })
         .expect(400);
+    });
+
+    it("should reject a request without a simulation", async () => {
+      const withoutSimulation = { ...baseLead, simulationId: undefined };
+      await request(app.getHttpServer()).post("/v1/leads").send(withoutSimulation).expect(400);
     });
 
     it("should reproduce the request when same idempotency key and same body", async () => {

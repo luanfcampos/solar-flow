@@ -96,7 +96,7 @@ describe("SolarFlow E2E (Viçosa, MG)", () => {
         phone: "+55 31 98888-7777",
         consent: true,
         consentVersion: "v1.0.0",
-        simulationId: undefined, // público conhece apenas publicId
+        simulationId: simResponse.body.publicId,
       })
       .expect(201);
 
@@ -147,6 +147,7 @@ describe("SolarFlow E2E (Viçosa, MG)", () => {
         phone: "+55 31 98888-7777",
         consent: true,
         consentVersion: "v1.0.0",
+        simulationId: simResponse.body.publicId,
       })
       .expect(201);
 

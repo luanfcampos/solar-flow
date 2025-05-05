@@ -46,6 +46,7 @@ navegador ──> apps/web (Next.js) ──> apps/api (NestJS) ──> PostgreSQ
 
 - A API recalcula todos os resultados com `packages/solar-engine`; totais enviados pelo navegador são ignorados.
 - Cada simulação guarda as premissas usadas. Editar premissas cria outra simulação e o link antigo não muda.
+- A proposta é pedida a partir de uma simulação, que fornece os cálculos do PDF.
 - O pedido de proposta grava o contato e a intenção de envio juntos; uma varredura recoloca na fila o que ficou pendente.
 - A equipe da instaladora usa `/painel`. Vendedores atendem os leads; só o administrador lê e publica premissas e reprocessa falhas, e a API aplica a mesma regra.
 - A API limita por IP os pedidos de proposta (10 por minuto) e as simulações (60 por minuto). Atrás de um proxy, é preciso configurar o repasse do IP do cliente, ou todos dividem a mesma cota.
