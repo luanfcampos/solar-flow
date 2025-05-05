@@ -272,7 +272,7 @@ export function ProposalDocument({
         </Text>
         <Text style={styles.text}>
           <Text style={styles.bold}>Fator de emissão (tCO2/MWh):</Text>{" "}
-          {data.assumptions.emissionFactor.toLocaleString("pt-BR", { maximumFractionDigits: 3 })}
+          {data.assumptions.emissionFactor.toLocaleString("pt-BR", { maximumFractionDigits: 4 })}
         </Text>
 
         <Text style={styles.title}>5. Indicadores financeiros</Text>
@@ -304,7 +304,7 @@ export function ProposalDocument({
           <Text style={styles.bold}>Tarifas:</Text> {c.tariffSource}
         </Text>
         <Text style={styles.text}>
-          <Text style={styles.bold}>Fator de emissão:</Text> valor de demonstração, não conferido com o MCTI
+          <Text style={styles.bold}>Fator de emissão:</Text> {c.emissionSource}
         </Text>
 
         <Text style={styles.title}>7. Limitações</Text>

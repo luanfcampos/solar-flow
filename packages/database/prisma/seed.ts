@@ -54,24 +54,31 @@ async function main() {
     },
   });
 
-  // 3. Create default assumption version
-  await prisma.assumption.upsert({
-    where: { version: "v1.0.0" },
-    update: {},
-    create: {
-      version: "v1.0.0",
-      active: true,
-      costPerWp: 3.50, // R$/Wp
-      upfrontExtras: 0,
-      tariffAdjustmentRate: 0.05, // 5% ao ano
-      degradationRate: 0.005, // 0,5% ao ano
-      discountRate: 0.10, // 10% ao ano
-      omCostPercentage: 0.01, // 1% ao ano
-      analysisYears: 25,
-      selfConsumptionRatio: 0.30, // 30% de autoconsumo simultâneo
-      emissionFactor: 0.106, // tCO₂/MWh (fator médio SIN - MCTI)
-    },
-  });
+  // 3. Default assumption version. Versions are immutable, so a new default is a
+  // new version; one published by the installer stays active.
+  const active = await prisma.assumption.findFirst({ where: { active: true } });
+  if (!active || active.version === "v1.0.0") {
+    await prisma.$transaction([
+      prisma.assumption.updateMany({ where: { active: true }, data: { active: false } }),
+      prisma.assumption.upsert({
+        where: { version: "v1.1.0" },
+        update: { active: true },
+        create: {
+          version: "v1.1.0",
+          active: true,
+          costPerWp: 3.50, // R$/Wp
+          upfrontExtras: 0,
+          tariffAdjustmentRate: 0.05, // 5% ao ano
+          degradationRate: 0.005, // 0,5% ao ano
+          discountRate: 0.10, // 10% ao ano
+          omCostPercentage: 0.01, // 1% ao ano
+          analysisYears: 25,
+          selfConsumptionRatio: 0.30, // 30% de autoconsumo simultâneo
+          emissionFactor: 0.0385, // tCO₂/MWh (MCTI, média anual do SIN, 2023)
+        },
+      }),
+    ]);
+  }
 
   // 4. Demo users. Passwords come from the environment and are never printed;
   // without them the user is not created.

@@ -10,6 +10,7 @@ import {
   calculateAnnualEmissions,
   calculateEmissionsOverYears,
   DEFAULT_SIN_EMISSION_FACTOR,
+  emissionFactorSource,
 } from "./emissions";
 
 describe("calculateAvoidedEmissions", () => {
@@ -44,6 +45,13 @@ describe("calculateAvoidedEmissions", () => {
   });
 });
 
+describe("emissionFactorSource", () => {
+  it("credits MCTI only for the published value", () => {
+    expect(emissionFactorSource(new Decimal("0.0385"))).toBe(DEFAULT_SIN_EMISSION_FACTOR);
+    expect(emissionFactorSource(new Decimal("0.106")).name).not.toContain("MCTI");
+  });
+});
+
 describe("calculateAnnualEmissions", () => {
   it("returns annual and cumulative as same for single year", () => {
     const result = calculateAnnualEmissions(
@@ -70,9 +78,9 @@ describe("calculateAnnualEmissions", () => {
       new Decimal("0.5"),
       DEFAULT_SIN_EMISSION_FACTOR
     );
-    expect(result.source.name).toContain("Demonstração");
+    expect(result.source.name).toContain("MCTI");
     expect(result.source.unit).toBe("tCO₂/MWh");
-    expect(result.source.year).toBe(2025);
+    expect(result.source.year).toBe(2023);
   });
 
   it("includes limitation note", () => {

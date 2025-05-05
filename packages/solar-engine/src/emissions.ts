@@ -11,10 +11,10 @@ import { Decimal } from "decimal.js";
 export interface EmissionFactorSource {
   /** Source name (e.g., "MCTI") */
   name: string;
-  /** URL of the source */
-  url: string;
-  /** Year of the factor */
-  year: number;
+  /** URL of the source, when it was published */
+  url?: string;
+  /** Year of the factor, when it comes from a published series */
+  year?: number;
   /** Unit of the factor (e.g., "tCO₂/MWh", "tCO₂e/MWh") */
   unit: string;
   /** Methodology description */
@@ -22,25 +22,35 @@ export interface EmissionFactorSource {
   /** Is this tCO₂e (equivalent) or just tCO₂? */
   isCo2e: boolean;
   /** Data collection date */
-  collectionDate: string;
+  collectionDate?: string;
   /** Version of the source data */
   version: string;
 }
 
-/**
- * Demonstration value for the SIN emission factor. It has not been checked
- * against a published MCTI series, so no reference year or method is claimed.
- */
+/** SIN average for 2023: 38.5 kg of CO₂ per MWh generated, as published by MCTI. */
+export const MCTI_SIN_EMISSION_FACTOR = new Decimal("0.0385");
+
 export const DEFAULT_SIN_EMISSION_FACTOR: EmissionFactorSource = {
-  name: "Demonstração - fator de emissão do SIN não conferido",
-  url: "https://www.gov.br/mcti/pt-br",
-  year: 2025,
+  name: "MCTI, média anual do SIN no ano-base 2023",
+  url: "https://agenciagov.ebc.com.br/noticias/202402/geracao-de-energia-eletrica-tem-a-menor-emissao-de-co2-dos-ultimos-onze-anos-1",
+  year: 2023,
   unit: "tCO₂/MWh",
-  methodology: "Valor ilustrativo; substituir pela série publicada pelo MCTI",
+  methodology: "Média anual do Sistema Interligado Nacional, usada como aproximação",
   isCo2e: false,
-  collectionDate: "2025-01-01",
-  version: "1.0",
+  version: "publicado em 14/02/2024",
 };
+
+/** The factor is editable, so only the published value may carry the MCTI label. */
+export function emissionFactorSource(factor: Decimal): EmissionFactorSource {
+  if (factor.equals(MCTI_SIN_EMISSION_FACTOR)) return DEFAULT_SIN_EMISSION_FACTOR;
+  return {
+    name: "Fator informado nas premissas da instaladora, sem fonte registrada",
+    unit: "tCO₂/MWh",
+    methodology: "Valor definido pela instaladora",
+    isCo2e: false,
+    version: "premissas",
+  };
+}
 
 /** Result of emissions calculation */
 export interface EmissionsResult {

@@ -12,7 +12,7 @@ import {
   calculateBilling,
   projectInvestment,
   calculateEmissionsOverYears,
-  DEFAULT_SIN_EMISSION_FACTOR,
+  emissionFactorSource,
   type SizingInput,
   type MonthlyIrradiance,
   type PerformanceRatio,
@@ -200,7 +200,7 @@ export class SimulationsService {
       sizing.annualGeneration,
       new Decimal(premises.degradationRate),
       new Decimal(assumption.emissionFactor),
-      DEFAULT_SIN_EMISSION_FACTOR,
+      emissionFactorSource(new Decimal(assumption.emissionFactor)),
       assumption.analysisYears
     );
 
@@ -383,6 +383,7 @@ export class SimulationsService {
       annualAvoidedEmissions: money(emissions.annualAvoided),
       cumulativeAvoidedEmissions: money(emissions.cumulativeAvoided),
       assumptions: results.assumptions,
+      emissionSource: emissions.source?.name ?? "Não registrada",
       tariffSource: results.tariff?.source ?? "Não registrada",
       irradianceSource: results.irradiance?.source ?? "Não registrada",
       irradianceVersion: results.irradiance?.version ?? "",

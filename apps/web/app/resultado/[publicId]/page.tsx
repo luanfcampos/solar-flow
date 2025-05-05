@@ -322,8 +322,7 @@ export default function ResultPage({ params }: ResultPageProps) {
           )}
           <li>Tarifa: {result.tariffSource}.</li>
           <li>
-            Emissões: fator de demonstração da rede, não conferido com a série do MCTI.
-            Não representa créditos de carbono.
+            Fator de emissão: {result.emissionSource}. Não representa créditos de carbono.
           </li>
           <li>
             Fio B: transição da Lei 14.300 até 2028. De 2029 em diante a regra ainda

@@ -39,6 +39,7 @@ export interface SimulationDto {
   discountedPaybackYear: number | null;
   cashFlows: ReadonlyArray<{ year: number; netCashFlow: string; cumulativeCashFlow: string }>;
   cumulativeAvoidedEmissions: string;
+  emissionSource: string;
   tariffSource: string;
   assumptions?: Assumptions;
   irradianceSource: string;

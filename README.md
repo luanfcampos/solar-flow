@@ -137,7 +137,8 @@ Sem as importações, o `seed` usa irradiação de demonstração para a região
 - Autoconsumo simultâneo é uma premissa editável: dados mensais não permitem calculá-lo.
 - De 2029 em diante a parcela do Fio B não está definida. O padrão de 100% é um cenário, editável.
 - Não há tratamento das unidades enquadradas no art. 26 da Lei 14.300 nem de outros casos especiais.
-- Custo por Wp, degradação, reajuste, desconto e fator de emissão são valores de demonstração. O fator de emissão (0,106 tCO₂/MWh) não foi conferido com a série do MCTI.
+- Custo por Wp, degradação, reajuste e desconto são valores de demonstração.
+- O fator de emissão padrão, 0,0385 tCO₂/MWh, é a média anual do SIN em 2023 segundo o MCTI ([Agência Gov, 14/02/2024](https://agenciagov.ebc.com.br/noticias/202402/geracao-de-energia-eletrica-tem-a-menor-emissao-de-co2-dos-ultimos-onze-anos-1)). É uma aproximação e não representa créditos de carbono. Um valor editado pela instaladora aparece sem atribuição ao MCTI.
 - A orientação do telhado usa um modelo simplificado. A comparação com o PVGIS não foi feita, porque o serviço estava indisponível.
 - Apenas o subgrupo B1 residencial e o B3, na modalidade convencional.
 - S3, SES, Turnstile e Sentry foram testados sem acesso aos serviços reais.

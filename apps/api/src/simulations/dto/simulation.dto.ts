@@ -228,6 +228,8 @@ export class SimulationDto {
   cumulativeAvoidedEmissions!: string;
   /** Assumptions frozen with this simulation */
   assumptions?: Required<AssumptionOverridesDto>;
+  /** Where the grid emission factor came from */
+  emissionSource!: string;
   /** Tariff used; fictitious values are labelled "Demonstração" */
   tariffSource!: string;
   /** Source of irradiance data */

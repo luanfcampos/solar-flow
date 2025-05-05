@@ -45,7 +45,7 @@ interface RawResults {
   sizing?: RawSizing;
   billing?: { savings?: unknown };
   finance?: RawFinance;
-  emissions?: { annualAvoided?: unknown };
+  emissions?: { annualAvoided?: unknown; source?: { name?: string } };
   irradiance?: { source?: string; version?: string };
   tariff?: { source?: string };
   assumptions?: Partial<Record<EditablePremise | "fioBShareFrom2029", number>>;
@@ -163,6 +163,7 @@ export function buildPDFData(proposal: ProposalShape): ProposalPDFData {
       annualAvoidedEmissions: Number(emissions.annualAvoided ?? 0),
       irradianceSource: results.irradiance?.source ?? "Não registrada",
       irradianceVersion: results.irradiance?.version ?? "",
+      emissionSource: emissions.source?.name ?? "Não registrada",
       tariffSource: results.tariff?.source ?? "Não registrada",
       monthlyGeneration,
     },

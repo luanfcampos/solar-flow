@@ -37,6 +37,7 @@ const pdfData: ProposalPDFData = {
     annualAvoidedEmissions: 0.57,
     irradianceSource: "INPE/LABREN",
     irradianceVersion: "2017",
+    emissionSource: "MCTI, média anual do SIN no ano-base 2023",
     tariffSource: "Demonstração",
     monthlyGeneration: [450, 420, 400, 380, 350, 320, 340, 380, 420, 450, 470, 460],
   },
@@ -51,7 +52,7 @@ const pdfData: ProposalPDFData = {
     analysisYears: 25,
     selfConsumptionRatio: 0.3,
     fioBShareFrom2029: 1,
-    emissionFactor: 0.106,
+    emissionFactor: 0.0385,
   },
   generatedAt: "22/03/2025, 17:47:49",
 };
