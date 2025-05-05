@@ -6,7 +6,9 @@
 import { describe, expect, it } from "vitest";
 import { renderProposalPDF } from "./pdf/proposal-document.js";
 import { buildPDFData } from "./processor.js";
-import { processSendProposalJob } from "./processor.js";
+import { processSendProposalJob, watchFailures } from "./processor.js";
+import { Queue, Worker } from "bullmq";
+import { Redis } from "ioredis";
 import type { ProposalPDFData } from "./pdf/types.js";
 import type { StoragePort } from "./storage/storage.port.js";
 import { MailUncertainError, type MailPort } from "./mail/mail.port.js";
@@ -355,8 +357,8 @@ describe("entrega do e-mail", () => {
       proposal: {
         findUnique: async () => ({ ...row }),
         update: async ({ data }: { data: object }) => Object.assign(row, data),
-        updateMany: async ({ where, data }: { where: { emailStatus: string }; data: object }) => {
-          if (row.emailStatus !== where.emailStatus) return { count: 0 };
+        updateMany: async ({ where, data }: { where: { emailStatus: { in: string[] } }; data: object }) => {
+          if (!where.emailStatus.in.includes(row.emailStatus)) return { count: 0 };
           Object.assign(row, data);
           return { count: 1 };
         },
@@ -395,6 +397,16 @@ describe("entrega do e-mail", () => {
     expect(uploads()).toBe(1);
   });
 
+  it("gera e envia quando o admin reprocessa uma proposta que falhou", async () => {
+    const { row, run, uploads } = setup();
+    row.status = "failed";
+    await run({ sendProposalLink: async () => {} });
+
+    expect(row.status).toBe("sent");
+    expect(row.emailStatus).toBe("sent");
+    expect(uploads()).toBe(1);
+  });
+
   it("não reenvia quando o resultado do envio é incerto", async () => {
     const { row, run } = setup();
     let calls = 0;
@@ -409,5 +421,73 @@ describe("entrega do e-mail", () => {
 
     expect(calls).toBe(1);
     expect(row.emailStatus).toBe("uncertain");
+  });
+});
+
+describe("falha definitiva na fila", () => {
+  type Where = { status?: unknown; emailStatus?: unknown };
+
+  /** Roda um job que sempre falha, em uma fila real, até a BullMQ desistir. */
+  async function exhaust(status: string) {
+    const connection = new Redis(process.env["REDIS_URL"] ?? "redis://localhost:6379", {
+      maxRetriesPerRequest: null,
+    });
+    const name = `test-failures-${Date.now()}-${status}`;
+    const row = { status, emailStatus: "pending" };
+    let attempts = 0;
+    const statusesBeforeEachAttempt: string[] = [];
+    const matches = (value: string, filter: unknown): boolean =>
+      filter === undefined ||
+      filter === value ||
+      ((filter as { in?: string[] }).in?.includes(value) ?? false);
+
+    let done: () => void;
+    const recorded = new Promise<void>((resolve) => (done = resolve));
+    const prisma = {
+      proposal: {
+        updateMany: async ({ where, data }: { where: Where; data: Partial<typeof row> }) => {
+          if (!matches(row.status, where.status) || !matches(row.emailStatus, where.emailStatus)) {
+            return { count: 0 };
+          }
+          Object.assign(row, data);
+          done();
+          return { count: 1 };
+        },
+      },
+    } as unknown as PrismaClient;
+
+    const queue = new Queue(name, { connection });
+    const worker = new Worker(
+      name,
+      async () => {
+        attempts++;
+        statusesBeforeEachAttempt.push(`${row.status}/${row.emailStatus}`);
+        throw new Error("storage unavailable");
+      },
+      { connection },
+    );
+    watchFailures(worker, prisma);
+    await queue.add("send-proposal", { proposalId: "proposal-001", leadId: "lead-001" }, { attempts: 3 });
+    await recorded;
+
+    await worker.close();
+    await queue.obliterate({ force: true });
+    await queue.close();
+    await connection.quit();
+    return { row, attempts, statusesBeforeEachAttempt };
+  }
+
+  it("marca a proposta como falha só depois da última tentativa", async () => {
+    const { row, attempts, statusesBeforeEachAttempt } = await exhaust("pending");
+
+    expect(attempts).toBe(3);
+    expect(statusesBeforeEachAttempt).toEqual(Array(3).fill("pending/pending"));
+    expect(row).toEqual({ status: "failed", emailStatus: "pending" });
+  });
+
+  it("mantém o PDF disponível quando só o e-mail falhou", async () => {
+    const { row } = await exhaust("sent");
+
+    expect(row).toEqual({ status: "sent", emailStatus: "failed" });
   });
 });

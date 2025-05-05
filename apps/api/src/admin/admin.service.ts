@@ -65,7 +65,7 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
       createdAt: Date;
       updatedAt: Date;
       proposalCount: number;
-      proposals: Array<{ id: string; status: string }>;
+      proposals: Array<{ id: string; status: string; emailStatus: string }>;
     }>;
     total: number;
     page: number;
@@ -98,7 +98,7 @@ export class AdminService implements OnModuleInit, OnModuleDestroy {
         orderBy: { createdAt: "desc" },
         include: {
           _count: { select: { proposals: true } },
-          proposals: { select: { id: true, status: true }, orderBy: { createdAt: "desc" } },
+          proposals: { select: { id: true, status: true, emailStatus: true }, orderBy: { createdAt: "desc" } },
         },
       }),
       this.prisma.lead.count({ where }),

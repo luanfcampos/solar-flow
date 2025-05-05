@@ -80,7 +80,7 @@ describe("Admin (e2e)", () => {
     writeFileSync(join(privateDir(), "proposals", `${proposal.id}.pdf`), "%PDF-ficticio");
 
     const list = await api("get", "leads?search=painel@example.com").expect(200);
-    expect(list.body.items[0].proposals).toEqual([{ id: proposal.id, status: "sent" }]);
+    expect(list.body.items[0].proposals).toEqual([{ id: proposal.id, status: "sent", emailStatus: "pending" }]);
     await api("patch", `leads/${lead.id}/status`).send({ status: "contacted" }).expect(200);
     await api("get", `proposals/${proposal.id}/file`).expect("Content-Type", /pdf/).expect(200);
     expect((await prisma.proposal.findUnique({ where: { id: proposal.id } }))!.status).toBe("sent");

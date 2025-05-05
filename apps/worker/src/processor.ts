@@ -5,7 +5,7 @@
  * PDFs nem reenviar mensagens.
  */
 
-import { UnrecoverableError, Worker } from "bullmq";
+import { UnrecoverableError, Worker, type Job } from "bullmq";
 import { PrismaClient } from "@prisma/client";
 import { Redis } from "ioredis";
 import { randomUUID } from "crypto";
@@ -194,7 +194,7 @@ async function deliverEmail(
 ): Promise<void> {
   const where = { id: proposal.id };
   const claimed = await ctx.prisma.proposal.updateMany({
-    where: { ...where, emailStatus: "pending" },
+    where: { ...where, emailStatus: { in: ["pending", "failed"] } },
     data: { emailStatus: "sending" },
   });
   if (claimed.count === 0) {
@@ -252,7 +252,8 @@ export async function processSendProposalJob(
   }
 
   // Já gerado: não duplica o PDF (idempotência do processamento).
-  if (proposal.status === "pending") {
+  // "failed" volta aqui quando o admin reprocessa o job.
+  if (proposal.status === "pending" || proposal.status === "failed") {
     // A validade é definida antes da renderização para constar no próprio PDF.
     token = randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -276,6 +277,39 @@ export async function processSendProposalJob(
   }
 }
 
+/**
+ * Registra o que não foi entregue quando a fila desiste do job. O status trata
+ * da geração do PDF; a falha só do e-mail fica em emailStatus.
+ */
+export async function recordFailure(
+  prisma: PrismaClient,
+  job: Pick<Job<SendProposalPayload>, "name" | "data" | "getState">,
+): Promise<void> {
+  if (job.name !== SEND_PROPOSAL_JOB || !job.data?.proposalId) return;
+  if ((await job.getState()) !== "failed") return; // ainda haverá nova tentativa
+
+  const id = job.data.proposalId;
+  const notGenerated = await prisma.proposal.updateMany({
+    where: { id, status: "pending" },
+    data: { status: "failed" },
+  });
+  if (notGenerated.count === 0) {
+    await prisma.proposal.updateMany({
+      where: { id, status: { in: ["sent", "downloaded"] }, emailStatus: "pending" },
+      data: { emailStatus: "failed" },
+    });
+  }
+}
+
+export function watchFailures(worker: Worker<SendProposalPayload>, prisma: PrismaClient): void {
+  worker.on("failed", (job) => {
+    if (!job) return;
+    recordFailure(prisma, job).catch(() => {
+      console.error("Não foi possível registrar a falha da proposta", { jobId: job.id });
+    });
+  });
+}
+
 export function runProcessor(connection: Redis, prisma: PrismaClient): Worker {
   const storage = createStorageAdapter();
   const mail = createMailAdapter();
@@ -290,6 +324,7 @@ export function runProcessor(connection: Redis, prisma: PrismaClient): Worker {
     },
     { connection },
   );
+  watchFailures(worker, prisma);
 
   return worker;
 }

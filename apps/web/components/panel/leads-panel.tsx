@@ -19,7 +19,7 @@ interface Lead {
   phone: string;
   status: keyof typeof STATUS;
   createdAt: string;
-  proposals: Array<{ id: string; status: string }>;
+  proposals: Array<{ id: string; status: string; emailStatus: string }>;
 }
 
 interface LeadsPage {
@@ -132,6 +132,12 @@ export function LeadsPanel() {
                       Baixar PDF
                     </button>
                   ))}
+                {lead.proposals.some((p) => p.status === "failed") && (
+                  <p className="text-sm text-red-700">Falha ao gerar a proposta.</p>
+                )}
+                {lead.proposals.some((p) => p.emailStatus === "failed") && (
+                  <p className="text-sm text-red-700">O e-mail com a proposta não foi enviado.</p>
+                )}
               </div>
             </li>
           ))}
