@@ -20,6 +20,7 @@ import {
   type ModuleSpec,
   type ConnectionType,
 } from "@solar-flow/solar-engine";
+import type { IrradiancePoint } from "@prisma/client";
 import { Decimal } from "decimal.js";
 import { CreateSimulationDto, AssumptionOverridesDto } from "./dto/simulation.dto";
 import { SimulationDto } from "./dto/simulation.dto";
@@ -57,8 +58,6 @@ function toMonthlyArray(value: number | ReadonlyArray<number>): ReadonlyArray<nu
 function round2(value: Decimal): string {
   return value.toFixed(2);
 }
-
-const isDemo = (point: { source: string }): boolean => point.source.includes("Demonstração");
 
 @Injectable()
 export class SimulationsService {
@@ -286,24 +285,24 @@ export class SimulationsService {
     latitude: number,
     longitude: number,
   ): Promise<MonthlyIrradiance> {
-    // Bounding box slightly larger than the accepted distance. It holds about
-    // two hundred atlas points, so only what picks one of them is read here.
-    const points = await this.prisma.irradiancePoint.findMany({
-      where: {
-        latitude: { gte: latitude - 0.6, lte: latitude + 0.6 },
-        longitude: { gte: longitude - 0.7, lte: longitude + 0.7 },
-      },
-      select: { id: true, latitude: true, longitude: true, source: true },
-    });
-    const nearest = points
-      .map((point) => ({
-        point,
-        km: distanceKm(latitude, longitude, Number(point.latitude), Number(point.longitude)),
-      }))
-      // O dado do atlas vale mais que o ponto de demonstração, mesmo um pouco
-      // mais distante.
-      .sort((a, b) => Number(isDemo(a.point)) - Number(isDemo(b.point)) || a.km - b.km)
-      .find((candidate) => candidate.km <= MAX_IRRADIANCE_DISTANCE_KM);
+    // The database picks the point, so only one row is read. The bounding box is
+    // slightly larger than the accepted distance and lets the index be used.
+    // O dado do atlas vale mais que o ponto de demonstração, mesmo um pouco
+    // mais distante.
+    const [nearest] = await this.prisma.$queryRaw<IrradiancePoint[]>`
+      SELECT * FROM (
+        SELECT *, 12742 * asin(sqrt(
+          power(sin(radians(latitude::float8 - ${latitude}::float8) / 2), 2) +
+          cos(radians(${latitude}::float8)) * cos(radians(latitude::float8)) *
+          power(sin(radians(longitude::float8 - ${longitude}::float8) / 2), 2)
+        )) AS km
+        FROM "IrradiancePoint"
+        WHERE latitude BETWEEN ${latitude}::numeric - 0.6 AND ${latitude}::numeric + 0.6
+          AND longitude BETWEEN ${longitude}::numeric - 0.7 AND ${longitude}::numeric + 0.7
+      ) AS candidate
+      WHERE km <= ${MAX_IRRADIANCE_DISTANCE_KM}
+      ORDER BY source LIKE '%Demonstração%', km
+      LIMIT 1`;
 
     if (!nearest) {
       throw new BadRequestException(
@@ -311,10 +310,10 @@ export class SimulationsService {
           "A base de demonstração cobre a região de Viçosa, MG.",
       );
     }
-    const chosen = await this.prisma.irradiancePoint.findUniqueOrThrow({
-      where: { id: nearest.point.id },
-    });
-    return { ...this.pointToIrradiance(chosen), distanceKm: nearest.km };
+    return {
+      ...this.pointToIrradiance(nearest),
+      distanceKm: distanceKm(latitude, longitude, Number(nearest.latitude), Number(nearest.longitude)),
+    };
   }
 
   private pointToIrradiance(point: {
