@@ -78,7 +78,7 @@ describe("planilha de referência", () => {
       expect(result.fits).toBe(expected[0] === "sim");
       expect(result.areaShortfall?.toNumber()).toBe(num(1));
     } else if (kind === "fatura") {
-      const months = (value: string) => Array<Decimal>(12).fill(new Decimal(value));
+      const months = (value: string) => Array<number>(12).fill(Number(value));
       const energy = calculateMonthlyEnergyBalance(
         months(v["consumo"]!),
         months(v["geracao"]!),

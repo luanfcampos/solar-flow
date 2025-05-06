@@ -34,7 +34,6 @@ const size = (consumption: number) =>
 const kwh = fc.integer({ min: 0, max: 5000 });
 const year12 = fc.array(kwh, { minLength: 12, maxLength: 12 });
 const ratio = fc.integer({ min: 0, max: 100 }).map((n) => n / 100);
-const decimals = (values: number[]) => values.map((v) => new Decimal(v));
 const tariff = (factor: number) => ({
   te: new Decimal("0.5").mul(factor),
   tusd: new Decimal("0.3").mul(factor),
@@ -64,15 +63,15 @@ describe("propriedades do motor", () => {
     fc.assert(
       fc.property(year12, year12, ratio, (consumption, generation, share) => {
         const result = calculateMonthlyEnergyBalance(
-          decimals(consumption),
-          decimals(generation),
+          consumption,
+          generation,
           share,
         );
         for (const month of result.monthly) {
-          expect(month.selfConsumption.plus(month.exported).equals(month.generation)).toBe(true);
-          expect(month.selfConsumption.plus(month.imported).equals(month.consumption)).toBe(true);
-          expect(month.compensated.lte(month.imported)).toBe(true);
-          expect(month.creditBalance.gte(0)).toBe(true);
+          expect(month.selfConsumption + month.exported).toBeCloseTo(month.generation, 9);
+          expect(month.selfConsumption + month.imported).toBeCloseTo(month.consumption, 9);
+          expect(month.compensated).toBeLessThanOrEqual(month.imported + 1e-9);
+          expect(month.creditBalance).toBeGreaterThanOrEqual(0);
         }
       }),
     );
@@ -82,8 +81,8 @@ describe("propriedades do motor", () => {
     fc.assert(
       fc.property(year12, year12, ratio, (consumption, generation, share) => {
         const energy = calculateMonthlyEnergyBalance(
-          decimals(consumption),
-          decimals(generation),
+          consumption,
+          generation,
           share,
         );
         const npv = (factor: number) =>

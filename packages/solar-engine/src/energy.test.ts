@@ -63,8 +63,8 @@ describe("getFioBTransitionPercentage", () => {
 });
 
 describe("calculateMonthlyEnergyBalance", () => {
-  const consumption: ReadonlyArray<Decimal> = Array(12).fill(new Decimal(400));
-  const generation: ReadonlyArray<Decimal> = Array(12).fill(new Decimal(300));
+  const consumption: ReadonlyArray<number> = Array(12).fill(400);
+  const generation: ReadonlyArray<number> = Array(12).fill(300);
 
   it("returns 12 monthly balances", () => {
     const result = calculateMonthlyEnergyBalance(
@@ -82,7 +82,7 @@ describe("calculateMonthlyEnergyBalance", () => {
       0.3
     );
     // selfConsumption = 300 * 0.3 = 90
-    expect(result.monthly[0].selfConsumption.equals(90)).toBe(true);
+    expect(result.monthly[0].selfConsumption).toBeCloseTo(90, 9);
   });
 
   it("exported = generation - selfConsumption", () => {
@@ -92,7 +92,7 @@ describe("calculateMonthlyEnergyBalance", () => {
       0.3
     );
     // exported = 300 - 90 = 210
-    expect(result.monthly[0].exported.equals(210)).toBe(true);
+    expect(result.monthly[0].exported).toBeCloseTo(210, 9);
   });
 
   it("imported = consumption - selfConsumption", () => {
@@ -102,59 +102,59 @@ describe("calculateMonthlyEnergyBalance", () => {
       0.3
     );
     // imported = 400 - 90 = 310
-    expect(result.monthly[0].imported.equals(310)).toBe(true);
+    expect(result.monthly[0].imported).toBeCloseTo(310, 9);
   });
 
   it("consumption below self-consumption yields zero import", () => {
-    const highGen: ReadonlyArray<Decimal> = Array(12).fill(new Decimal(500));
+    const highGen: ReadonlyArray<number> = Array(12).fill(500);
     const result = calculateMonthlyEnergyBalance(
       consumption,
       highGen,
       0.9, // 90% self-consumption = 450
     );
     // imported = 400 - 450 = negative → 0
-    expect(result.monthly[0].imported.equals(0)).toBe(true);
+    expect(result.monthly[0].imported).toBeCloseTo(0, 9);
   });
 
   it("credits accumulate when exported > imported", () => {
-    const highGen: ReadonlyArray<Decimal> = Array(12).fill(new Decimal(500));
+    const highGen: ReadonlyArray<number> = Array(12).fill(500);
     const result = calculateMonthlyEnergyBalance(
       consumption,
       highGen,
       0.3, // selfConsumption = 150, exported = 350, imported = 250
     );
     // exportado 350 abate os 250 importados no próprio mês; sobram 100
-    expect(result.monthly[0].compensated.equals(250)).toBe(true);
-    expect(result.monthly[0].creditBalance.equals(100)).toBe(true);
+    expect(result.monthly[0].compensated).toBeCloseTo(250, 9);
+    expect(result.monthly[0].creditBalance).toBeCloseTo(100, 9);
   });
 
   it("credits are used to offset imported energy", () => {
     // First month: build credits, second month: use them
-    const genMonth1 = new Decimal(500); // lots of export
-    const genMonth2 = new Decimal(100); // little generation, need credits
-    const cons: ReadonlyArray<Decimal> = [
-      new Decimal(400),
-      new Decimal(400),
-      ...Array(10).fill(new Decimal(400)),
+    const genMonth1 = 500; // lots of export
+    const genMonth2 = 100; // little generation, need credits
+    const cons: ReadonlyArray<number> = [
+      400,
+      400,
+      ...Array(10).fill(400),
     ];
-    const gen: ReadonlyArray<Decimal> = [
+    const gen: ReadonlyArray<number> = [
       genMonth1,
       genMonth2,
-      ...Array(10).fill(new Decimal(400)),
+      ...Array(10).fill(400),
     ];
     const result = calculateMonthlyEnergyBalance(cons, gen, 0.3);
 
     // Month 0: exported=350, imported=250, saldo 100
-    expect(result.monthly[0].creditBalance.equals(100)).toBe(true);
+    expect(result.monthly[0].creditBalance).toBeCloseTo(100, 9);
 
     // Month 1: exported=70, imported=370; usa 70 do mês e 100 de saldo
-    expect(result.monthly[1].compensated.equals(170)).toBe(true);
-    expect(result.monthly[1].creditBalance.equals(0)).toBe(true);
+    expect(result.monthly[1].compensated).toBeCloseTo(170, 9);
+    expect(result.monthly[1].creditBalance).toBeCloseTo(0, 9);
   });
 
   it("credits expire after creditExpiryMonths", () => {
-    const cons: ReadonlyArray<Decimal> = Array(12).fill(new Decimal(400));
-    const gen: ReadonlyArray<Decimal> = Array(12).fill(new Decimal(500));
+    const cons: ReadonlyArray<number> = Array(12).fill(400);
+    const gen: ReadonlyArray<number> = Array(12).fill(500);
     // creditExpiryMonths = 1 means credits expire next month
     const result = calculateMonthlyEnergyBalance(
       cons,
@@ -164,8 +164,8 @@ describe("calculateMonthlyEnergyBalance", () => {
     );
 
     // Month 0: saldo 100, que expira no mês seguinte
-    expect(result.monthly[0].creditBalance.equals(100)).toBe(true);
-    expect(result.monthly[1].creditsExpired.equals(100)).toBe(true);
+    expect(result.monthly[0].creditBalance).toBeCloseTo(100, 9);
+    expect(result.monthly[1].creditsExpired).toBeCloseTo(100, 9);
   });
 
   it("totalBilled = totalImported - totalCompensated", () => {
@@ -175,16 +175,16 @@ describe("calculateMonthlyEnergyBalance", () => {
       0.3
     );
     const totalCompensated = result.monthly.reduce(
-      (sum, m) => sum.plus(m.compensated),
-      new Decimal(0)
+      (sum, m) => sum + m.compensated,
+      0
     );
-    expect(result.totalBilled.equals(result.totalImported.minus(totalCompensated))).toBe(true);
+    expect(result.totalBilled).toBeCloseTo(result.totalImported - totalCompensated, 9);
   });
 
   it("throws on wrong array length", () => {
     expect(() =>
       calculateMonthlyEnergyBalance(
-        [new Decimal(400)],
+        [400],
         generation,
         0.3
       )
@@ -212,8 +212,8 @@ describe("calculateBilling", () => {
   const bill = (consumption: number, generation: number, ratio: number, year = 2025) =>
     calculateBilling(
       calculateMonthlyEnergyBalance(
-        Array(12).fill(new Decimal(consumption)),
-        Array(12).fill(new Decimal(generation)),
+        Array(12).fill(consumption),
+        Array(12).fill(generation),
         ratio
       ),
       tariff,
@@ -246,5 +246,17 @@ describe("calculateBilling", () => {
   it("raises the Fio B share over the transition years", () => {
     // 2028: 100 × 0,80 + 140 × 0,09 = 92,60
     expect(bill(300, 200, 0.3, 2028).totalAfterCompensation.equals("1111.2")).toBe(true);
+  });
+
+  it("keeps the cent when the annual bill falls on a rounding tie", () => {
+    // 100,01 + 11 × 200,10 = 2.301,11 kWh; × 0,50 = 1.150,555, arredondado para cima
+    const consumption = [100.01, ...Array<number>(11).fill(200.1)];
+    const result = calculateBilling(
+      calculateMonthlyEnergyBalance(consumption, Array(12).fill(0), 0.3),
+      { te: new Decimal("0.5"), tusd: new Decimal(0), fioB: new Decimal(0) },
+      "monofasico",
+      2025
+    );
+    expect(result.totalBeforeCompensation.toFixed(2)).toBe("1150.56");
   });
 });

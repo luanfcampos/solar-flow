@@ -163,12 +163,12 @@ export class SimulationsService {
 
     // 5. Balance and bill for each year: generation degrades and the Fio B
     // share changes with the calendar (2029 onwards is a scenario)
-    const monthlyConsumptionDecimals = monthlyConsumption.map((c) => new Decimal(c));
+    const monthlyGeneration = sizing.monthlyGeneration.map((g) => g.toNumber());
     const years = Array.from({ length: assumption.analysisYears }, (_, index) => {
-      const factor = new Decimal(1).minus(premises.degradationRate).pow(index);
+      const factor = (1 - premises.degradationRate) ** index;
       const energy = calculateMonthlyEnergyBalance(
-        monthlyConsumptionDecimals,
-        sizing.monthlyGeneration.map((g: Decimal) => new Decimal(g.toString()).mul(factor)),
+        monthlyConsumption,
+        monthlyGeneration.map((g) => g * factor),
         premises.selfConsumptionRatio,
       );
       const billing = calculateBilling(
