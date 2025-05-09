@@ -2,103 +2,33 @@
  * Página de resultados da simulação.
  * Reabre o resultado público congelado por UUID opaco e exibe geração,
  * potência, economia e investimento, com gráfico mensal, tabela e fontes.
+ * É renderizada no servidor; só o recálculo e o editor rodam no navegador.
  * Não expõe endereço preciso, contato, coordenadas privadas nem dados
  * administrativos.
  */
 
-"use client";
-
-import { brl, num } from "../../../lib/format";
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  createSimulation,
-  type CreateSimulationInput,
-  getSimulation,
-  type SimulationDto,
-} from "../../../lib/api";
-import { loadRequest, saveRequest } from "../../../lib/last-request";
+import { brl, num } from "../../../lib/format";
+import { getSimulation, type SimulationDto } from "../../../lib/api";
 import { MonthlyChart } from "../../../components/monthly-chart";
-import { AssumptionsEditor } from "../../../components/assumptions-editor";
+import { AreaShortfallNotice, AssumptionsSection } from "../../../components/result-recalculation";
 
 interface ResultPageProps {
-  params: { publicId: string };
+  params: Promise<{ publicId: string }>;
 }
 
-export default function ResultPage({ params }: ResultPageProps) {
-  const [result, setResult] = useState<SimulationDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showAssumptions, setShowAssumptions] = useState(false);
-  const [recalcError, setRecalcError] = useState<string | null>(null);
-  const router = useRouter();
-
-  const recalculate = useCallback(
-    async (changes: Partial<CreateSimulationInput>) => {
-      setRecalcError(null);
-      const request = loadRequest(params.publicId);
-      if (!request) {
-        setRecalcError(
-          "Só é possível recalcular no navegador em que a simulação foi criada.",
-        );
-        return;
-      }
-      try {
-        const input = { ...request, ...changes };
-        const next = await createSimulation(input);
-        saveRequest(next.publicId, input);
-        router.push(`/resultado/${next.publicId}`);
-      } catch (err) {
-        setRecalcError(err instanceof Error ? err.message : "Falha ao recalcular.");
-      }
-    },
-    [params.publicId, router],
-  );
-
-  const fetchResult = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getSimulation(params.publicId);
-      setResult(data);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Falha ao carregar a simulação.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [params.publicId]);
-
-  useEffect(() => {
-    void fetchResult();
-  }, [fetchResult]);
-
-  if (loading) {
-    return (
-      <main className="max-w-4xl mx-auto p-4">
-        <h1 className="text-2xl font-bold">Resultado da simulação</h1>
-        <p className="text-slate-600">Carregando simulação...</p>
-      </main>
-    );
-  }
-
-  if (error) {
+export default async function ResultPage({ params }: ResultPageProps) {
+  const { publicId } = await params;
+  let result: SimulationDto;
+  try {
+    result = await getSimulation(publicId);
+  } catch (err) {
     return (
       <main className="max-w-4xl mx-auto p-4">
         <h1 className="text-2xl font-bold">Resultado da simulação</h1>
         <p className="text-sm text-red-700" role="alert">
-          {error}
+          {err instanceof Error ? err.message : "Falha ao carregar a simulação."}
         </p>
-      </main>
-    );
-  }
-
-  if (!result) {
-    return (
-      <main className="max-w-4xl mx-auto p-4">
-        <p className="text-sm text-slate-600">Simulação não encontrada.</p>
       </main>
     );
   }
@@ -342,28 +272,11 @@ export default function ResultPage({ params }: ResultPageProps) {
         </ul>
       </section>
 
-      {!result.fits && (
-        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800">
-          <p>
-            Este sistema não cabe na área informada. Os números acima servem apenas
-            de referência.
-          </p>
-          <button
-            type="button"
-            onClick={() => void recalculate({ limitToArea: true })}
-            className="mt-2 rounded-md border border-red-700 px-4 py-2"
-          >
-            Simular só o que cabe no telhado
-          </button>
-        </div>
-      )}
+      {!result.fits && <AreaShortfallNotice publicId={result.publicId} />}
       {result.fits && Number(result.installedKwp) < Number(result.targetKwp) && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
           Cenário limitado pela área: cobre menos que a potência alvo de {num(result.targetKwp, 3)} kWp.
         </p>
-      )}
-      {recalcError && (
-        <p role="alert" className="text-sm text-red-700">{recalcError}</p>
       )}
 
       <Link
@@ -382,27 +295,7 @@ export default function ResultPage({ params }: ResultPageProps) {
         </Link>
       </p>
 
-      {/* Premissas editáveis */}
-      <section className="mt-4 border rounded-lg p-4 bg-blue-50">
-        <h2 className="text-sm font-bold mb-2">Editar premissas</h2>
-        <p className="text-sm text-blue-800 mb-3">
-          Altere as premissas financeiras e recalcule com uma nova versão.
-        </p>
-        <button
-          onClick={() => setShowAssumptions((prev) => !prev)}
-          className="px-4 py-2 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          {showAssumptions ? "Ocultar editor de premissas" : "Abrir editor de premissas"}
-        </button>
-        {showAssumptions && result.assumptions && (
-          <AssumptionsEditor defaultValues={result.assumptions} onSubmit={(assumptions) => recalculate({ assumptions })} />
-        )}
-        {recalcError && (
-          <p className="text-sm text-red-700 mt-2" role="alert">
-            {recalcError}
-          </p>
-        )}
-      </section>
+      <AssumptionsSection publicId={result.publicId} assumptions={result.assumptions} />
     </main>
   );
 }
