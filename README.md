@@ -169,12 +169,14 @@ Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiaçã
 
 | Simultâneas | Requisições | p50 | p95 | p99 |
 |-------------|-------------|-----|-----|-----|
-| 1 | 500 | 25 ms | 31 ms | 34 ms |
-| 10 | 500 | 79 a 96 ms | 113 a 137 ms | 142 a 169 ms |
-| 10, com distribuidora | 500 | 93 a 103 ms | 134 a 145 ms | 151 a 171 ms |
-| 50 | 1.000 | 434 a 479 ms | 545 a 597 ms | 662 a 696 ms |
+| 1 | 500 | 16 ms | 22 ms | 25 ms |
+| 10 | 500 | 54 a 63 ms | 83 a 104 ms | 97 a 135 ms |
+| 10, com distribuidora | 500 | 68 a 69 ms | 91 a 97 ms | 100 a 117 ms |
+| 50 | 1.000 | 245 a 260 ms | 315 a 420 ms | 407 a 479 ms |
 
-As faixas vêm de várias rodadas do mesmo código. A meta de p95 de 200 ms é atingida com até 10 requisições simultâneas, mas não com 50: a API roda em um único processo, cada requisição ocupa cerca de 10 ms da thread principal e as demais esperam na fila. O roteiro não informa distribuidora; a linha "com distribuidora" repete a carga com uma tarifa real da ANEEL.
+As faixas vêm de várias rodadas do mesmo código. A meta de p95 de 200 ms é atingida com até 10 requisições simultâneas, mas não com 50: a API roda em um único processo, cada requisição ocupa cerca de 6 ms da thread principal e as demais esperam na fila. O roteiro não informa distribuidora; a linha "com distribuidora" repete a carga com uma tarifa real da ANEEL.
+
+A simulação é gravada por um `INSERT` parametrizado, que recebe a linha inteira como um único JSON. O `create` do Prisma gastava mais CPU convertendo o resultado do que o próprio cálculo.
 
 O motor usa `number` para o balanço de energia (kWh) e `Decimal` para os valores em reais. O dimensionamento também continua em `Decimal`, porque com `number` a divisão pode arredondar para um módulo a mais.
 
@@ -182,11 +184,11 @@ Lighthouse no perfil móvel simulado, em três rodadas seguidas. Cada valor é a
 
 | Rota | LCP | CLS | TBT | JavaScript transferido |
 |------|-----|-----|-----|------------------------|
-| `/` | 2,0 s | 0 | 42 a 104 ms | 141 kB |
-| `/simulacao` | 2,0 s | 0 | 52 a 101 ms | 140 kB |
-| `/comparar` | 2,0 a 2,1 s | 0 | 116 a 139 ms | 134 kB |
-| `/painel` | 1,6 a 2,0 s | 0 | 51 a 78 ms | 140 kB |
-| `/resultado/[id]` | 2,0 s | 0 | 72 a 122 ms | 133 kB |
+| `/` | 2,0 s | 0 | 44 a 79 ms | 141 kB |
+| `/simulacao` | 2,0 a 2,1 s | 0 | 76 a 84 ms | 140 kB |
+| `/comparar` | 2,1 s | 0 | 126 a 156 ms | 134 kB |
+| `/painel` | 1,6 a 2,0 s | 0 | 52 a 69 ms | 140 kB |
+| `/resultado/[id]` | 2,0 a 2,1 s | 0 | 86 a 132 ms | 133 kB |
 
 As três rodadas cumprem o orçamento em todas as rotas. O JavaScript inclui o que o Next.js carrega antecipadamente para os links visíveis. TBT é medida de laboratório: não há dados de INP de uso real.
 
