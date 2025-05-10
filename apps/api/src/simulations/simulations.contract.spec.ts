@@ -132,6 +132,85 @@ describe("Simulation Contract (e2e)", () => {
     });
   });
 
+  describe("Stored row", () => {
+    const input = {
+      cep: "36570-000",
+      latitude: VICOSA_LAT,
+      longitude: VICOSA_LON,
+      connectionType: "bifasico",
+      monthlyConsumption: 0.1 + 0.2,
+      roof: { azimuth: 123.45, tilt: 12.5, availableArea: 33.3 },
+      module: { wp: 455, area: 2.2 },
+    };
+
+    it("keeps every column and reopens exactly as it was created", async () => {
+      const distributor = await prisma.distributor.findFirstOrThrow();
+      const { body } = await request(app.getHttpServer())
+        .post("/v1/simulations")
+        .send({ ...input, distributorId: distributor.id })
+        .expect(201);
+      const row = await prisma.simulation.delete({ where: { publicId: body.publicId } });
+      expect({ ...row, results: null }).toEqual({
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        publicId: body.publicId,
+        assumptionId: expect.any(String),
+        cep: input.cep,
+        latitude: expect.anything(),
+        longitude: expect.anything(),
+        distributorId: distributor.id,
+        connectionType: "bifasico",
+        monthlyConsumption: { values: Array(12).fill(input.monthlyConsumption) },
+        roofAzimuth: expect.anything(),
+        roofTilt: expect.anything(),
+        roofAvailableArea: expect.anything(),
+        moduleWp: 455,
+        results: null,
+        calculationVersion: body.calculationVersion,
+        createdAt: expect.any(Date),
+      });
+      expect([row.latitude, row.longitude, row.roofAzimuth, row.roofTilt, row.roofAvailableArea].map(Number))
+        .toEqual([VICOSA_LAT, VICOSA_LON, 123.45, 12.5, 33.3]);
+      expect(Math.abs(Date.now() - row.createdAt.getTime())).toBeLessThan(60_000);
+    });
+
+    it("stores decimals as numbers, which the proposal worker reads", async () => {
+      const { body } = await request(app.getHttpServer())
+        .post("/v1/simulations")
+        .send({ ...input, monthlyConsumption: 350 })
+        .expect(201);
+      const reopened = await request(app.getHttpServer())
+        .get(`/v1/simulations/${body.publicId}`)
+        .expect(200);
+      expect(reopened.body).toEqual(body);
+
+      const row = await prisma.simulation.delete({ where: { publicId: body.publicId } });
+      const results = row.results as Record<string, Record<string, unknown>>;
+      expect(results.sizing!.installedKwp).toBeCloseTo(Number(body.installedKwp), 1);
+      expect(results.sizing!.installedKwp).toBeGreaterThan(0);
+      expect(results.finance!.npv).toEqual(expect.any(Number));
+      expect(results.billing!.savings).toEqual(expect.any(Number));
+    });
+
+    it("refuses a result that overflows instead of storing blanks", async () => {
+      const where = { roofTilt: input.roof.tilt, roofAzimuth: input.roof.azimuth };
+      const before = await prisma.simulation.count({ where });
+      await request(app.getHttpServer())
+        .post("/v1/simulations")
+        .send({ ...input, monthlyConsumption: 1e308 })
+        .expect(500);
+      expect(await prisma.simulation.count({ where })).toBe(before);
+    });
+
+    it("hides the database error of an unknown distributor", async () => {
+      const { body } = await request(app.getHttpServer())
+        .post("/v1/simulations")
+        .send({ ...input, distributorId: "00000000-0000-4000-8000-000000000000" })
+        .expect(500);
+      expect(body.message).toBe("An unexpected error occurred");
+      expect(JSON.stringify(body)).not.toMatch(/Simulation_|INSERT|fkey/);
+    });
+  });
+
   describe("GET /v1/simulations/{id}", () => {
     it("should reopen the frozen Viçosa simulation by public ID", async () => {
       expect(simulationPublicId).toBeDefined();

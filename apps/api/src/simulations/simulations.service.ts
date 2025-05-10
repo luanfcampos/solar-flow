@@ -20,7 +20,7 @@ import {
   type ModuleSpec,
   type ConnectionType,
 } from "@solar-flow/solar-engine";
-import type { IrradiancePoint } from "@prisma/client";
+import type { IrradiancePoint, Simulation } from "@prisma/client";
 import { Decimal } from "decimal.js";
 import { CreateSimulationDto, AssumptionOverridesDto } from "./dto/simulation.dto";
 import { SimulationDto } from "./dto/simulation.dto";
@@ -57,6 +57,21 @@ function toMonthlyArray(value: number | ReadonlyArray<number>): ReadonlyArray<nu
 /** Rounds a Decimal to 2 places for monetary output. */
 function round2(value: Decimal): string {
   return value.toFixed(2);
+}
+
+/** Every column is required, so a new one in the schema fails to compile here. */
+type SimulationRow = Record<keyof Simulation, unknown>;
+
+/**
+ * Stored results keep decimals as JSON numbers; Decimal alone would become text.
+ * JSON turns NaN and Infinity into null, so an overflow must fail here instead.
+ */
+function decimalAsNumber(this: Record<string, unknown>, key: string, value: unknown): unknown {
+  const stored = Decimal.isDecimal(this[key]) ? Number(value) : value;
+  if (typeof stored === "number" && !Number.isFinite(stored)) {
+    throw new Error(`Simulation result has a non-finite value in "${key}"`);
+  }
+  return stored;
 }
 
 @Injectable()
@@ -204,7 +219,9 @@ export class SimulationsService {
     );
 
     // 8. Persist the simulation with frozen calculation version
-    const prismaData = {
+    const simulation = {
+      id: crypto.randomUUID(),
+      createdAt: new Date(),
       publicId: this.generatePublicId(),
       assumptionId: assumption.id,
       cep: dto.cep ?? null,
@@ -236,10 +253,7 @@ export class SimulationsService {
       },
       calculationVersion: `${assumption.version}-calc3${customized ? "-custom" : ""}`,
     };
-    const simulation = await this.prisma.simulation.create({
-      /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
-      data: prismaData as any,
-    });
+    await this.insertSimulation(simulation);
 
     return this.toDto(simulation, {
       sizing,
@@ -279,6 +293,18 @@ export class SimulationsService {
     const consumption = (simulation.monthlyConsumption as any)?.values ?? [];
 
     return this.toDto(simulation, { ...results, consumption });
+  }
+
+  /**
+   * Writes the row as a single JSON parameter. `simulation.create` walks the
+   * whole result to convert it and reads it back, which cost more CPU than the
+   * calculation itself. PostgreSQL matches keys to columns by name; a column
+   * left out is written as NULL, without its default.
+   */
+  private async insertSimulation(row: SimulationRow): Promise<void> {
+    await this.prisma.$executeRaw`
+      INSERT INTO "Simulation"
+      SELECT * FROM jsonb_populate_record(NULL::"Simulation", ${JSON.stringify(row, decimalAsNumber)}::jsonb)`;
   }
 
   private async nearestIrradiance(
