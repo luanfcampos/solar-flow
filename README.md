@@ -169,23 +169,26 @@ Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiaçã
 
 | Simultâneas | Requisições | p50 | p95 | p99 |
 |-------------|-------------|-----|-----|-----|
-| 1 | 500 | 33 ms | 45 ms | 54 ms |
-| 10 | 500 | 170 a 186 ms | 228 a 291 ms | 263 a 343 ms |
-| 50 | 1.000 | 895 ms | 1.090 ms | 1.155 ms |
+| 1 | 500 | 25 ms | 31 ms | 34 ms |
+| 10 | 500 | 79 a 96 ms | 113 a 137 ms | 142 a 169 ms |
+| 10, com distribuidora | 500 | 93 a 103 ms | 134 a 145 ms | 151 a 171 ms |
+| 50 | 1.000 | 434 a 479 ms | 545 a 597 ms | 662 a 696 ms |
 
-A linha de 10 simultâneas mostra a faixa observada em várias rodadas do mesmo código. A meta de p95 de 200 ms é atingida com uma requisição por vez, mas não com 10. A API roda em um único processo, e o tempo é gasto principalmente nos cálculos decimais. A medição não informa distribuidora, então não inclui a consulta de tarifa.
+As faixas vêm de várias rodadas do mesmo código. A meta de p95 de 200 ms é atingida com até 10 requisições simultâneas, mas não com 50: a API roda em um único processo, cada requisição ocupa cerca de 10 ms da thread principal e as demais esperam na fila. O roteiro não informa distribuidora; a linha "com distribuidora" repete a carga com uma tarifa real da ANEEL.
 
-Lighthouse no perfil móvel simulado, mediana de três execuções:
+O motor usa `number` para o balanço de energia (kWh) e `Decimal` para os valores em reais. O dimensionamento também continua em `Decimal`, porque com `number` a divisão pode arredondar para um módulo a mais.
+
+Lighthouse no perfil móvel simulado, em três rodadas seguidas. Cada valor é a mediana de três execuções; a faixa mostra a menor e a maior mediana:
 
 | Rota | LCP | CLS | TBT | JavaScript transferido |
 |------|-----|-----|-----|------------------------|
-| `/` | 1,6 s | 0 | 138 ms | 130 kB |
-| `/simulacao` | 2,1 s | 0 | 128 ms | 140 kB |
-| `/comparar` | 2,1 s | 0 | 157 ms | 134 kB |
-| `/painel` | 1,6 s | 0 | 126 ms | 140 kB |
-| `/resultado/[id]` | 1,6 s | 0 | 154 a 351 ms | 135 kB |
+| `/` | 2,0 s | 0 | 42 a 104 ms | 141 kB |
+| `/simulacao` | 2,0 s | 0 | 52 a 101 ms | 140 kB |
+| `/comparar` | 2,0 a 2,1 s | 0 | 116 a 139 ms | 134 kB |
+| `/painel` | 1,6 a 2,0 s | 0 | 51 a 78 ms | 140 kB |
+| `/resultado/[id]` | 2,0 s | 0 | 72 a 122 ms | 133 kB |
 
-O TBT de `/resultado` teve medianas de 154, 291 e 351 ms em três rodadas, com limite de 200 ms: a rota não cumpre o orçamento de forma estável. Os demais valores são da primeira rodada; na segunda, `/` e `/painel` também passaram do limite. TBT é medida de laboratório: não há dados de INP de uso real.
+As três rodadas cumprem o orçamento em todas as rotas. O JavaScript inclui o que o Next.js carrega antecipadamente para os links visíveis. TBT é medida de laboratório: não há dados de INP de uso real.
 
 ## Privacidade
 
