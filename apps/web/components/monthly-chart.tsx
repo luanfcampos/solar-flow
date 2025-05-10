@@ -1,6 +1,6 @@
 /**
  * Geração contra consumo, mês a mês, em SVG simples. As séries se distinguem
- * por cor e por textura; a tabela da página traz os mesmos números.
+ * por cor e por textura; a tabela abaixo do gráfico traz os mesmos números.
  */
 
 const MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -9,6 +9,7 @@ const HEIGHT = 280;
 const LEFT = 48;
 const BOTTOM = 24;
 const TOP = 8;
+const CELL = "border border-slate-200 px-3 py-1";
 
 interface MonthlyChartProps {
   /** Geração mensal estimada em kWh (12 valores). */
@@ -76,6 +77,30 @@ export function MonthlyChart({ monthlyGeneration, monthlyConsumption }: MonthlyC
           ? "Verde liso: geração. Azul listrado: consumo."
           : "Consumo não informado: apenas a geração estimada é exibida."}
       </p>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-sm font-bold">Tabela mensal</summary>
+        <table className="mt-2 w-full border-collapse border border-slate-200 text-left text-sm">
+          <caption className="sr-only">
+            {`Geração${consumption ? " e consumo" : ""} por mês, em kWh`}
+          </caption>
+          <thead>
+            <tr className="bg-slate-50">
+              <th scope="col" className={CELL}>Mês</th>
+              <th scope="col" className={CELL}>Geração (kWh)</th>
+              {consumption && <th scope="col" className={CELL}>Consumo (kWh)</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {MONTHS.map((month, i) => (
+              <tr key={month}>
+                <th scope="row" className={`${CELL} font-normal`}>{month}</th>
+                <td className={CELL}>{format(generation[i] ?? 0)}</td>
+                {consumption && <td className={CELL}>{format(consumption[i] ?? 0)}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
     </section>
   );
 }
