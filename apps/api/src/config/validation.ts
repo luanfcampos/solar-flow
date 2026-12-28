@@ -9,6 +9,7 @@ import * as Joi from "joi";
 export const validationSchema = Joi.object({
   PORT: Joi.number().port().default(3333),
   HOST: Joi.string().default("127.0.0.1"),
+  TRUST_PROXY_HOPS: Joi.number().integer().min(0).default(0),
   NODE_ENV: Joi.string()
     .valid("development", "production", "test")
     .default("development"),

@@ -62,6 +62,7 @@ async function bootstrap(): Promise<void> {
 
   // Security headers
   app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxyHops);
   app.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
