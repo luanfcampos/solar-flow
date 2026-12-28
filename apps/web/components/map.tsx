@@ -65,7 +65,7 @@ export function Map({
         container: containerRef.current,
         style: OSM_STYLE,
         center: [longitude, latitude],
-        zoom: 13,
+        zoom: 11,
       });
       markerRef.current = new library.Marker().setLngLat([longitude, latitude]).addTo(map);
       map.on("click", ({ lngLat }) => {

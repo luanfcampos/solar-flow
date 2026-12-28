@@ -45,7 +45,10 @@ test("Viçosa: da simulação ao PDF do cliente e da instaladora", async ({ page
   const email = `fluxo-${info.project.name}-${Date.now()}@example.com`;
 
   await page.route("https://viacep.com.br/**", (route) =>
-    route.fulfill({ json: { cep: "36570-000", localidade: "Viçosa", uf: "MG" } }),
+    route.fulfill({ json: { cep: "36570-000", localidade: "Viçosa", uf: "MG", ibge: "3171303" } }),
+  );
+  await page.route("https://servicodados.ibge.gov.br/**", (route) =>
+    route.fulfill({ json: [{ centroide: { latitude: -20.7404, longitude: -42.8855 } }] }),
   );
 
   await page.goto("/");

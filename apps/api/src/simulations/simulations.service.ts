@@ -333,7 +333,7 @@ export class SimulationsService {
     if (!nearest) {
       throw new BadRequestException(
         `Não há dados de irradiação a até ${MAX_IRRADIANCE_DISTANCE_KM} km deste ponto. ` +
-          "A base de demonstração cobre a região de Viçosa, MG.",
+          "Confira a latitude e a longitude informadas.",
       );
     }
     return {

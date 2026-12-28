@@ -138,6 +138,7 @@ O navegador fala só com o site, que repassa `/v1` à API. Com `PROXY_SECRET` de
 | Tarifas (TE, TUSD) | [ANEEL, tarifas homologadas](https://dadosabertos.aneel.gov.br/dataset/tarifas-distribuidoras-energia-eletrica) | vigentes na data da importação | ODbL |
 | Fio B | [ANEEL, componentes tarifárias](https://dadosabertos.aneel.gov.br/pt_BR/dataset/componentes-tarifarias) (`TUSD_FioB`) | mesma vigência | ODbL |
 | Endereço | [ViaCEP](https://viacep.com.br/) | consulta em tempo real | serviço público |
+| Centro do município | [IBGE, API de malhas geográficas](https://servicodados.ibge.gov.br/api/docs/malhas?versao=3) | consulta em tempo real | serviço público |
 | Mapa | OpenStreetMap | sob demanda | © colaboradores do OpenStreetMap |
 | Transição do Fio B | [Lei 14.300/2022](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/lei/l14300.htm), art. 27 | 2023 a 2028 | |
 | Disponibilidade mínima | [REN ANEEL 1.000/2021](https://www2.aneel.gov.br/cedoc/ren20211000.pdf), art. 291 | | |

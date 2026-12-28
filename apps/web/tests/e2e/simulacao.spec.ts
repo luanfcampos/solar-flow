@@ -63,6 +63,31 @@ test.describe("Simulador SolarFlow", () => {
     await expect(page.locator("#latitude")).not.toHaveValue(before);
   });
 
+  test("o CEP de qualquer cidade marca o centro do município", async ({ page }) => {
+    let answer = true;
+    await page.route("https://viacep.com.br/**", (route) =>
+      route.fulfill({ json: { cep: "40020-000", localidade: "Salvador", uf: "BA", ibge: "2927408" } }),
+    );
+    await page.route("https://servicodados.ibge.gov.br/**", (route) =>
+      answer
+        ? route.fulfill({ json: [{ centroide: { latitude: -12.9, longitude: -38.45 } }] })
+        : route.abort(),
+    );
+    await page.goto("/simulacao");
+    await page.getByLabel("CEP").fill("40020000");
+    await page.getByRole("button", { name: "Buscar" }).click();
+    await expect(page.locator("#latitude")).toHaveValue("-12.9");
+    await expect(page.locator("#longitude")).toHaveValue("-38.45");
+    await expect(page.getByText(/centro de Salvador, BA como aproximação/)).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations).toEqual([]);
+
+    answer = false;
+    await page.getByRole("button", { name: "Buscar" }).click();
+    await expect(page.getByText(/Informe a latitude e a longitude/)).toBeVisible();
+    await expect(page.locator("#latitude")).toHaveValue("");
+  });
+
   test("pedir proposta sem simulação leva ao simulador", async ({ page }) => {
     await page.goto("/solicitar-proposta");
     await expect(page.getByRole("link", { name: "Faça a sua simulação" })).toBeVisible();

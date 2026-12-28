@@ -31,6 +31,7 @@ export default function PrivacyPage() {
       </p>
       <ul className="list-inside list-disc">
         <li>o CEP digitado é consultado no ViaCEP;</li>
+        <li>o código do município é consultado no IBGE, para achar o centro da cidade;</li>
         <li>
           ao abrir o mapa, seu navegador pede as imagens da região ao OpenStreetMap;
         </li>

@@ -8,9 +8,10 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ViaCepAddress } from "../../lib/viacep";
+import { fetchCityCenter } from "../../lib/ibge";
 import { CepLookup } from "../../components/cep-lookup";
 import { Map } from "../../components/map";
 import { DistributorSelect } from "../../components/distributor-select";
@@ -26,7 +27,7 @@ import type { ConsumptionRoofInput } from "../../components/consumption-roof-for
 import { createSimulation } from "../../lib/api";
 import { saveRequest } from "../../lib/last-request";
 
-/** Centro de Viçosa, MG, usado como aproximação para CEPs do município. */
+/** Ponto exibido antes da busca do CEP: Viçosa, MG. */
 const VICOSA_LAT = "-20.7587";
 const VICOSA_LON = "-42.8666";
 
@@ -55,6 +56,8 @@ export default function SimulacaoPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** Só grava o rascunho depois de ler o anterior, para não sobrescrevê-lo. */
   const [hydrated, setHydrated] = useState(false);
+  const [pointNotice, setPointNotice] = useState("");
+  const lastLookup = useRef(0);
   const router = useRouter();
 
   const handleLatitudeChange = useCallback((value: string) => {
@@ -142,17 +145,34 @@ export default function SimulacaoPage() {
     [form, router],
   );
 
-  const handleAddressFound = useCallback((address: ViaCepAddress) => {
-    const inVicosa = address.uf === "MG" && address.localidade === "Viçosa";
+  const handleAddressFound = useCallback(async (address: ViaCepAddress) => {
+    const lookup = ++lastLookup.current;
+    const city = `${address.localidade}, ${address.uf}`;
     setForm((prev) => ({
       ...prev,
-      // Fora de Viçosa o ponto precisa ser informado pelo usuário.
-      latitude: inVicosa ? VICOSA_LAT : "",
-      longitude: inVicosa ? VICOSA_LON : "",
+      latitude: "",
+      longitude: "",
       uf: address.uf,
       cep: address.cep,
       distributor: prev.distributor?.uf === address.uf ? prev.distributor : null,
     }));
+    setPointNotice(`Localizando o centro de ${city}...`);
+
+    const center = await fetchCityCenter(address.ibge);
+    if (lookup !== lastLookup.current) return; // outro CEP foi buscado enquanto isso
+    if (!center) {
+      setPointNotice(`Não foi possível localizar ${city}. Informe a latitude e a longitude do imóvel.`);
+      return;
+    }
+    // O que a pessoa digitou durante a consulta vale mais que a aproximação.
+    setForm((prev) =>
+      prev.latitude || prev.longitude
+        ? prev
+        : { ...prev, latitude: String(center.latitude), longitude: String(center.longitude) },
+    );
+    setPointNotice(
+      `Usamos o centro de ${city} como aproximação. Para mais precisão, abra o mapa e clique no local do imóvel.`,
+    );
   }, []);
 
   const handleDistributorChange = useCallback(
@@ -218,7 +238,7 @@ export default function SimulacaoPage() {
       {step === "location" && (
         <section className="border rounded-lg p-4 bg-slate-50">
           <h2 className="text-sm font-bold mb-3">1. Localização</h2>
-          <CepLookup onAddressFound={handleAddressFound} />
+          <CepLookup onAddressFound={(address) => void handleAddressFound(address)} />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
             <div>
               <label htmlFor="latitude" className="text-xs font-medium block mb-1">
@@ -247,9 +267,8 @@ export default function SimulacaoPage() {
               />
             </div>
           </div>
-          <p className="text-xs text-slate-500 mt-2">
-            Para CEPs de Viçosa usamos o centro do município como aproximação. Nas
-            demais cidades, informe a latitude e a longitude do imóvel.
+          <p role="status" className="text-sm text-slate-600 mt-2">
+            {pointNotice}
           </p>
           {hasPoint && (
             <Map
