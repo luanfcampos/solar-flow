@@ -51,10 +51,6 @@ export class QueueService implements OnModuleDestroy, OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
-    // Remove o agendamento antigo de tarifas, hoje mantido pelo worker.
-    for (const job of await this.proposals.getRepeatableJobs()) {
-      if (job.name === "sync-tariffs") await this.proposals.removeRepeatableByKey(job.key);
-    }
     // Fecha a janela entre o commit no banco e o enfileiramento: reinsere
     // propostas pendentes que ficaram para trás (recuperação banco-fila).
     try {

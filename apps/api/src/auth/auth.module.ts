@@ -4,6 +4,7 @@
  * e registra o AuthService e o AuthController.
  */
 
+import type { JwtSignOptions } from "@nestjs/jwt";
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { ConfigModule, ConfigService } from "@nestjs/config";
@@ -21,7 +22,7 @@ import { RateLimiterService } from "../common/rate-limiter/rate-limiter.service"
       useFactory: (configService: ConfigService) => ({
         secret: configService.get<string>("jwtSecret") ?? "",
         signOptions: {
-          expiresIn: configService.get<string>("jwtExpiresIn") ?? "15m",
+          expiresIn: (configService.get<string>("jwtExpiresIn") ?? "15m") as JwtSignOptions["expiresIn"],
         },
       }),
       inject: [ConfigService],

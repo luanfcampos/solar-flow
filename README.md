@@ -15,7 +15,7 @@ Não atende consumidores do grupo A, financiamento, sistemas com bateria nem int
 
 | Camada | Tecnologias |
 |--------|-------------|
-| Linguagem e base | TypeScript, Node.js 22.14.0, pnpm 10.5.1 |
+| Linguagem e base | TypeScript, Node.js 22.24.0, pnpm 10.5.1 |
 | Interface web | Next.js, React, Tailwind CSS, TanStack Query, MapLibre GL |
 | API | NestJS com Express, Swagger |
 | Dados e fila | PostgreSQL 17.4, Prisma, Redis 7.4.2, BullMQ |
@@ -57,7 +57,7 @@ Execute apenas em ambiente local, com dados fictícios, sem expor os serviços �
 
 ### Requisitos
 
-- Node.js 22.14.0 (há um `.nvmrc` no repositório)
+- Node.js 22.24.0 (há um `.nvmrc` no repositório)
 - pnpm 10.5.1
 - Docker com Docker Compose
 
@@ -143,7 +143,7 @@ Sem as importações, o `seed` usa irradiação de demonstração para a região
 - A orientação do telhado usa um modelo simplificado. A comparação com o PVGIS não foi feita, porque o serviço estava indisponível.
 - Apenas o subgrupo B1 residencial e o B3, na modalidade convencional.
 - S3, SES, Turnstile e Sentry foram testados sem acesso aos serviços reais.
-- As versões fixadas do Next.js têm vulnerabilidades publicadas. Não exponha esta versão à internet.
+- Novas falhas em dependências são divulgadas com frequência. Refaça a auditoria (`pnpm audit`) antes de publicar.
 
 ## Testes
 
@@ -163,7 +163,7 @@ Os testes de navegador criam simulações e leads fictícios no banco em uso. O 
 
 ## Desempenho
 
-Medições em um AMD Ryzen 3 3200U (4 threads, 13 GB), com tudo na mesma máquina.
+Medições anteriores à atualização das dependências, em um AMD Ryzen 3 3200U (4 threads, 13 GB), com tudo na mesma máquina.
 
 Latência de `POST /v1/simulations`, sem falhas, com 5.285 pontos de irradiação (`node apps/api/scripts/measure-latency.mjs`, com a API iniciada com `SIMULATION_RATE_LIMIT_MAX_REQUESTS` acima do total de requisições):
 

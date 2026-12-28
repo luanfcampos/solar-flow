@@ -4,6 +4,7 @@
  * Implementa rotação transacional e revogação de toda a família em reuso.
  */
 
+import type { JwtSignOptions } from "@nestjs/jwt";
 import {
   Injectable,
   ForbiddenException,
@@ -83,7 +84,7 @@ export class AuthService {
     const id = randomUUID();
     const accessToken = this.jwt.sign(payload, {
       secret: this.config.get<string>("jwtSecret") ?? "",
-      expiresIn: this.config.get<string>("jwtExpiresIn") ?? "15m",
+      expiresIn: (this.config.get<string>("jwtExpiresIn") ?? "15m") as JwtSignOptions["expiresIn"],
     });
     const refreshToken = this.jwt.sign(
       { ...payload, jti: id },

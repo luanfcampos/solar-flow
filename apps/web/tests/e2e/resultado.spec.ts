@@ -30,7 +30,10 @@ test("a tabela mensal traz os mesmos números do gráfico", async ({ page, reque
   const data = { ...input, monthlyConsumption: undefined, monthlyConsumptionValues: consumption };
   const { publicId } = await (await request.post(API, { data })).json();
   await page.goto(`/resultado/${publicId}`);
-  await page.getByText("Tabela mensal").press("Enter");
+  // The streamed result stays hidden until React reveals it; keys sent before that are lost.
+  const summary = page.getByText("Tabela mensal");
+  await expect(summary).toBeVisible();
+  await summary.press("Enter");
 
   const table = page.getByRole("table", { name: "Geração e consumo por mês, em kWh" });
   const rows = table.locator("tbody tr");
