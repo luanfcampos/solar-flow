@@ -92,13 +92,16 @@ test("Viçosa: da simulação ao PDF do cliente e da instaladora", async ({ page
   await page.getByRole("checkbox").check();
   await expectAccessible(page);
   await page.getByRole("button", { name: "Solicitar proposta" }).click();
-  await expect(page.getByText(/Pedido de proposta registrado/)).toBeVisible();
-
-  await expect.poll(() => Boolean(linkFor(email)), { timeout: 30_000 }).toBe(true);
-  const link = new URL(linkFor(email)!);
-  await page.goto(`${link.pathname}${link.search}`);
+  if (process.env["PROPOSAL_LINK_ON_SCREEN"] === "1") {
+    await expect(page).toHaveURL(/\/proposta\/.+token=/);
+  } else {
+    await expect(page.getByText(/Pedido de proposta registrado/)).toBeVisible();
+    await expect.poll(() => Boolean(linkFor(email)), { timeout: 30_000 }).toBe(true);
+    const link = new URL(linkFor(email)!);
+    await page.goto(`${link.pathname}${link.search}`);
+  }
   const button = page.getByRole("button", { name: "Baixar proposta (PDF)" });
-  await expect(button).toBeVisible();
+  await expect(button).toBeVisible({ timeout: 30_000 });
   await expectAccessible(page);
   const [customerPdf] = await Promise.all([page.waitForEvent("download"), button.click()]);
   await expectPdf(customerPdf);

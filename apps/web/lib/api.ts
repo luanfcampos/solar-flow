@@ -171,6 +171,8 @@ export interface CreateLeadResponseDto {
     id: string;
     status: string;
     idempotencyKey: string;
+    /** Presente quando a demonstração mostra o link na tela em vez do e-mail. */
+    accessToken?: string;
   };
 }
 

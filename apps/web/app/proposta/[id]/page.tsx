@@ -14,6 +14,8 @@ import {
   type ProposalStatusDto,
 } from "../../../lib/api";
 
+const REFRESH_MS = 2000;
+
 interface ProposalPageProps {
   params: { id: string };
   searchParams: { token?: string };
@@ -54,6 +56,22 @@ export default function ProposalPage({
   useEffect(() => {
     void fetchStatus();
   }, [fetchStatus]);
+
+  // Enquanto o PDF é gerado, a página se atualiza; uma falha de rede só adia a próxima consulta.
+  useEffect(() => {
+    if (status?.status !== "pending") return;
+    let active = true;
+    const timer = setTimeout(() => {
+      getProposalStatus(params.id, searchParams.token).then(
+        (next) => active && setStatus(next),
+        () => active && setStatus({ ...status }),
+      );
+    }, REFRESH_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [params.id, searchParams.token, status]);
 
   const handleDownload = useCallback(async () => {
     if (!status?.downloadToken) {
@@ -135,14 +153,26 @@ export default function ProposalPage({
         )}
       </div>
 
-      {status.status === "pending" && (
-        <div className="p-4 rounded-lg bg-amber-50 border border-amber-200">
-          <p className="text-sm text-amber-700">
-            Sua proposta está sendo processada. Em instantes o PDF estará
-            disponível para download.
+      {/* A região fica sempre na página para o leitor de tela anunciar a mudança. */}
+      <div role="status">
+        {status.status === "pending" && (
+          <p className="p-4 rounded-lg bg-amber-50 border border-amber-200 text-sm text-amber-800">
+            Gerando sua proposta. Costuma levar menos de um minuto, e esta página
+            se atualiza sozinha.
           </p>
-        </div>
-      )}
+        )}
+        {isSent && hasToken && !expired && (
+          <p className="text-sm text-green-700">
+            Sua proposta está pronta. Baixe o PDF com o detalhamento da simulação.
+          </p>
+        )}
+        {status.status === "failed" && (
+          <p className="p-4 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">
+            Não foi possível gerar o PDF. Volte ao resultado da simulação e peça
+            uma nova proposta.
+          </p>
+        )}
+      </div>
 
       {status.status === "expired" && (
         <div className="p-4 rounded-lg bg-red-50 border border-red-200">
@@ -155,10 +185,6 @@ export default function ProposalPage({
 
       {isSent && hasToken && !expired && (
         <div className="p-4 rounded-lg bg-green-50 border border-green-200">
-          <p className="text-sm text-green-700 mb-3">
-            Sua proposta está pronta. Baixe o PDF com o detalhamento da
-            simulação.
-          </p>
           <button
             onClick={() => {
               void handleDownload();

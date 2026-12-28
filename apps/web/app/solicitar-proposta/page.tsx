@@ -7,6 +7,7 @@
 
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createLead, type CreateLeadInput } from "../../lib/api";
 import { TurnstileWidget } from "../../components/turnstile-widget";
@@ -15,6 +16,7 @@ import { TurnstileWidget } from "../../components/turnstile-widget";
 const SITE_KEY = process.env["NEXT_PUBLIC_TURNSTILE_SITE_KEY"];
 
 export default function RequestProposalPage() {
+  const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -52,8 +54,13 @@ export default function RequestProposalPage() {
         if (attempt.current?.body !== body) {
           attempt.current = { body, key: crypto.randomUUID() };
         }
-        await createLead({ ...input, turnstileToken: token || undefined }, attempt.current.key);
+        const { proposal } = await createLead({ ...input, turnstileToken: token || undefined }, attempt.current.key);
         attempt.current = null;
+
+        if (proposal.accessToken) {
+          router.push(`/proposta/${proposal.id}?token=${encodeURIComponent(proposal.accessToken)}`);
+          return;
+        }
 
         setMessage({
           type: "success",
@@ -75,7 +82,7 @@ export default function RequestProposalPage() {
         setResetSignal((n) => n + 1);
       }
     },
-    [simulationId, token],
+    [router, simulationId, token],
   );
 
   return (

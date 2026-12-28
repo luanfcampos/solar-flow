@@ -6,6 +6,7 @@
  * duas submissões iguais, rejeição de consentimento ausente e rate limit por IP.
  */
 
+import { ConfigService } from "@nestjs/config";
 import type { INestApplication } from "@nestjs/common";
 import { ValidationPipe } from "@nestjs/common";
 import type { TestingModule } from "@nestjs/testing";
@@ -251,6 +252,28 @@ describe("Leads (e2e)", () => {
         .expect(400);
     });
 
+    it("returns the access token only when the link is shown on screen", async () => {
+      const config = app.get(ConfigService);
+      config.set("proposalLinkOnScreen", true);
+      try {
+        const response = await request(app.getHttpServer())
+          .post("/v1/leads")
+          .send(baseLead)
+          .expect(201);
+        track(response);
+        const { id, accessToken } = response.body.proposal as { id: string; accessToken: string };
+        const status = await request(app.getHttpServer())
+          .get(`/v1/proposals/${id}/status?token=${accessToken}`)
+          .expect(200);
+        expect(status.body.status).toBe("pending");
+        await request(app.getHttpServer())
+          .get(`/v1/proposals/${id}/download?token=${accessToken}`)
+          .expect(403);
+      } finally {
+        config.set("proposalLinkOnScreen", false);
+      }
+    });
+
     it("allows status by proposal token and protects the resend route", async () => {
       const redis = new Redis(REDIS_URL);
       const keys = await redis.keys("solarflow:rate_limit:*");
@@ -262,6 +285,7 @@ describe("Leads (e2e)", () => {
         .send(baseLead)
         .expect(201);
       track(response);
+      expect(response.body.proposal).not.toHaveProperty("accessToken");
       const id = response.body.proposal.id as string;
       const token = `status-token-${Date.now()}`;
       await prisma.proposal.update({

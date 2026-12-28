@@ -22,5 +22,7 @@ export class CreateLeadResponseDto {
     id: string;
     status: string;
     idempotencyKey: string;
+    /** Só na demonstração com o link na tela (PROPOSAL_LINK_ON_SCREEN). */
+    accessToken?: string;
   };
 }

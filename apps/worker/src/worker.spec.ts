@@ -397,6 +397,14 @@ describe("entrega do e-mail", () => {
     expect(uploads()).toBe(1);
   });
 
+  it("mantém o token do link já mostrado a quem fez o pedido", async () => {
+    const { row, run, uploads } = setup();
+    row.downloadToken = "token-na-tela";
+    await run({ sendProposalLink: async () => undefined });
+    expect(row).toMatchObject({ status: "sent", downloadToken: "token-na-tela" });
+    expect(uploads()).toBe(1);
+  });
+
   it("gera e envia quando o admin reprocessa uma proposta que falhou", async () => {
     const { row, run, uploads } = setup();
     row.status = "failed";

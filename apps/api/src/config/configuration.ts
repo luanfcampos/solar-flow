@@ -9,6 +9,8 @@ export interface AppConfig {
   host: string;
   /** Proxies between the visitor and the API; decides which address req.ip reports. */
   trustProxyHops: number;
+  /** Shows the proposal link to the requester, for demos that do not deliver e-mail. */
+  proposalLinkOnScreen: boolean;
   nodeEnv: string;
   apiUrl: string;
   webUrl: string;
@@ -44,6 +46,7 @@ export const configuration = (): AppConfig => {
     port: parseInt(env("PORT", "3333") ?? "3333", 10),
     host: env("HOST", "127.0.0.1") ?? "127.0.0.1",
     trustProxyHops: parseInt(env("TRUST_PROXY_HOPS", "0") ?? "0", 10),
+    proposalLinkOnScreen: env("PROPOSAL_LINK_ON_SCREEN") === "1",
     nodeEnv: env("NODE_ENV", "development") ?? "development",
     apiUrl: env("API_URL", "http://localhost:3333") ?? "http://localhost:3333",
     webUrl: env("WEB_URL", "http://localhost:3000") ?? "http://localhost:3000",

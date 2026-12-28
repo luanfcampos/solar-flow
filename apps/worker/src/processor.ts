@@ -246,7 +246,7 @@ export async function processSendProposalJob(
   let token = proposal.downloadToken;
 
   // Sem simulação não há cálculo: o PDF sairia zerado.
-  if (!proposal.simulation && !token) {
+  if (!proposal.simulation && ["pending", "failed"].includes(proposal.status)) {
     await ctx.prisma.proposal.update({ where: { id: proposal.id }, data: { status: "failed" } });
     throw new UnrecoverableError("Proposta sem simulação vinculada");
   }
@@ -255,7 +255,8 @@ export async function processSendProposalJob(
   // "failed" volta aqui quando o admin reprocessa o job.
   if (proposal.status === "pending" || proposal.status === "failed") {
     // A validade é definida antes da renderização para constar no próprio PDF.
-    token = randomUUID();
+    // O token já existe quando a API mostrou o link a quem fez o pedido.
+    token ??= randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     const data = buildPDFData({ ...(proposal as unknown as ProposalShape), expiresAt });
     const buffer = await renderProposalPDF(data);

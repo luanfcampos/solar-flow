@@ -5,6 +5,7 @@
  */
 
 import { Injectable, ConflictException, Logger, ForbiddenException, BadRequestException } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../prisma/prisma.service";
 import { createHash, randomUUID } from "crypto";
 import { CreateLeadDto } from "./dto/create-lead.dto";
@@ -20,6 +21,7 @@ export class LeadsService {
     private readonly prisma: PrismaService,
     private readonly queue: QueueService,
     private readonly turnstile: TurnstileService,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -99,6 +101,11 @@ export class LeadsService {
           idempotencyKey: key,
           bodyHash,
           simulationId: simulation.id,
+          // Sem e-mail real, o link é mostrado na tela já com o pedido em preparação.
+          ...(this.config.get<boolean>("proposalLinkOnScreen") && {
+            downloadToken: randomUUID(),
+            expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+          }),
         },
       });
 
@@ -144,7 +151,7 @@ export class LeadsService {
       retentionUntil: Date;
       createdAt: Date;
     },
-    proposal: { id: string; status: string; idempotencyKey: string },
+    proposal: { id: string; status: string; idempotencyKey: string; downloadToken: string | null },
   ): CreateLeadResponseDto {
     const leadDto: LeadDto = {
       id: lead.id,
@@ -164,6 +171,8 @@ export class LeadsService {
         id: proposal.id,
         status: proposal.status,
         idempotencyKey: proposal.idempotencyKey,
+        ...(this.config.get<boolean>("proposalLinkOnScreen") &&
+          proposal.downloadToken && { accessToken: proposal.downloadToken }),
       },
     };
   }
