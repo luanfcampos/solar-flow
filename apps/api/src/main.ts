@@ -16,6 +16,7 @@ import { AppModule } from "./app.module";
 import { PinoLogger } from "./logger/pino-logger";
 import { requestContext } from "./logger/request-context";
 import { HttpExceptionFilter } from "./common/exceptions/http-exception.filter";
+import { requireProxySecret } from "./common/proxy-secret";
 import { configuration } from "./config/configuration";
 import { PrismaService } from "./prisma/prisma.service";
 
@@ -53,6 +54,8 @@ async function bootstrap(): Promise<void> {
   app.useLogger(pinoLogger as unknown as Parameters<typeof app.useLogger>[0]);
 
   app.use(requestContext((message) => pinoLogger.log(message, "Http")));
+
+  if (config.proxySecret) app.use(requireProxySecret(config.proxySecret));
 
   // CORS
   app.enableCors({

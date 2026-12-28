@@ -124,11 +124,11 @@ Para uso com dados fictícios, em planos gratuitos. Nenhuma dessas contas faz pa
 
 | Parte | Onde | Configuração |
 |-------|------|--------------|
-| Site | Vercel | Diretório raiz `apps/web`; variáveis `API_PROXY_URL` (endereço da API) e `NEXT_PUBLIC_DEMO=1` |
+| Site | Vercel | Diretório raiz `apps/web`; variáveis `API_PROXY_URL` (endereço da API), `PROXY_SECRET` (o mesmo valor do Render) e `NEXT_PUBLIC_DEMO=1` |
 | API, worker e Redis | Render | Descritos em `render.yaml`; API e worker rodam juntos |
 | Banco | Neon | Endereço em `DATABASE_URL`; `seed` e importações executados da sua máquina |
 
-O navegador fala só com o site, que repassa `/v1` à API. Nesses planos, a API é desligada sem uso e demora a voltar, os PDFs são apagados quando ela reinicia e os e-mails não são enviados: quem pede a proposta acompanha e baixa o PDF na própria tela.
+O navegador fala só com o site, que repassa `/v1` à API. Com `PROXY_SECRET` definido, a API recusa chamadas que não venham do site. Nesses planos, a API é desligada sem uso e demora a voltar, os PDFs são apagados quando ela reinicia e os e-mails não são enviados: quem pede a proposta acompanha e baixa o PDF na própria tela.
 
 ## Fontes de dados
 

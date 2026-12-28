@@ -3,7 +3,7 @@
  * All responses are parsed as JSON; non-OK statuses throw.
  */
 
-import { API_URL } from "./api-url";
+import { API_URL, SERVER_HEADERS } from "./api-url";
 
 /** Distributor exposed by the public API. */
 export interface DistributorDto {
@@ -49,7 +49,7 @@ export interface SimulationDto {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}/v1${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers: { "Content-Type": "application/json", ...SERVER_HEADERS, ...options.headers },
     cache: "no-store",
   });
   if (!res.ok) {

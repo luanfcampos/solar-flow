@@ -28,6 +28,9 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         sync: false
+      # Mesmo valor de PROXY_SECRET no site
+      - key: PROXY_SECRET
+        sync: false
       - key: TURNSTILE_SECRET_KEY
         sync: false
       - key: JWT_SECRET
