@@ -33,6 +33,6 @@ export const validationSchema = Joi.object({
   RATE_LIMIT_WINDOW_SECONDS: Joi.number().integer().min(1).default(60),
   RATE_LIMIT_MAX_REQUESTS: Joi.number().integer().min(1).default(10),
   SIMULATION_RATE_LIMIT_MAX_REQUESTS: Joi.number().integer().min(1).default(60),
-  TURNSTILE_SECRET_KEY: Joi.string().optional(),
+  TURNSTILE_SECRET_KEY: Joi.string().allow(""),
   SENTRY_DSN: Joi.string().uri().optional(),
 });
