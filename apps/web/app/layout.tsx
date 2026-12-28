@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { DemoNotice } from "../components/demo-notice";
 import { SentryInit } from "../components/sentry-init";
 import { QueryProvider } from "../lib/query-provider";
 import "./globals.css";
@@ -19,6 +20,7 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body>
         <SentryInit />
+        {process.env["NEXT_PUBLIC_DEMO"] === "1" && <DemoNotice />}
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
