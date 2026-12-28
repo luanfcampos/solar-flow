@@ -1,6 +1,10 @@
 # SolarFlow
 
+[![CI](https://github.com/luanfcampos/solar-flow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/luanfcampos/solar-flow/actions/workflows/ci.yml)
+
 SolarFlow é um simulador fotovoltaico para o mercado brasileiro. A partir da localização, do consumo de energia e das características do telhado, ele estima a potência do sistema, a geração mensal, a economia e o retorno do investimento, e permite pedir uma proposta em PDF.
+
+**Demonstração:** [solarflow-br.vercel.app](https://solarflow-br.vercel.app). Use apenas dados fictícios. O primeiro acesso pode levar até dois minutos, enquanto o servidor inicia.
 
 Os resultados são estimativas educacionais. Não representam promessa de economia, garantia de retorno nem precisão de fatura.
 
@@ -10,6 +14,17 @@ Os resultados são estimativas educacionais. Não representam promessa de econom
 - Instaladoras que querem receber e acompanhar pedidos de proposta.
 
 Não atende consumidores do grupo A, financiamento, sistemas com bateria nem integrações com fornecedores de equipamentos.
+
+## Como usar a demonstração
+
+1. Abra [solarflow-br.vercel.app](https://solarflow-br.vercel.app) e clique em **Simular energia solar**. Se aparecer o aviso de que o servidor está iniciando, aguarde.
+2. Informe o CEP e clique em **Buscar**. O ponto fica no centro do município. Para ajustar, clique em **Exibir mapa** e marque o local do imóvel.
+3. Escolha a distribuidora, que aparece na conta de luz, e avance.
+4. Informe o consumo em kWh, o tipo de ligação e os dados do telhado.
+5. Veja a geração, a economia e o retorno estimados. É possível mudar as premissas, recalcular e comparar até três cenários.
+6. Para o PDF, clique em **Solicitar proposta desta simulação** e preencha com nome, e-mail e telefone fictícios. O arquivo aparece na própria tela, sem envio de e-mail.
+
+O PDF fica disponível por tempo limitado. O painel da instaladora exige login e não é aberto ao público.
 
 ## Tecnologias
 
@@ -171,6 +186,8 @@ pnpm --filter @solar-flow/web exec playwright test
 # Orçamentos de desempenho: com a API e a interface em execução
 pnpm exec lhci autorun
 ```
+
+A cada envio, o GitHub Actions executa lint, tipos, testes de unidade e integração, build, testes de navegador e orçamentos de desempenho.
 
 Os testes de navegador criam simulações e leads fictícios no banco em uso. O motor é conferido por testes de propriedade e por uma planilha de casos calculados à parte (`packages/solar-engine/reference/casos.csv`).
 
