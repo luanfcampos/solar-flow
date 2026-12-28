@@ -5,7 +5,7 @@
  * inclusive entre abas.
  */
 
-const API_URL = (process.env["NEXT_PUBLIC_API_URL"] as string | undefined) ?? "http://localhost:3333";
+import { API_URL } from "./api-url";
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;

@@ -1,10 +1,9 @@
 /**
  * API client for SolarFlow backend.
- * Reads the base URL from NEXT_PUBLIC_API_URL and defaults to the local API.
  * All responses are parsed as JSON; non-OK statuses throw.
  */
 
-const API_URL = (process.env["NEXT_PUBLIC_API_URL"] as string | undefined) ?? "http://localhost:3333";
+import { API_URL } from "./api-url";
 
 /** Distributor exposed by the public API. */
 export interface DistributorDto {
