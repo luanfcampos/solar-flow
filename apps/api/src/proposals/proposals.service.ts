@@ -120,6 +120,7 @@ export class ProposalsService {
       select: { expiresAt: true },
     });
     const signed = await signedProposalUrl(proposalId, expiresAt!);
+    if (!signed) this.localFile(id);
     return {
       proposalId,
       url: signed ?? `/v1/proposals/${id}/file?token=${encodeURIComponent(token)}`,
@@ -186,12 +187,15 @@ export class ProposalsService {
   async getProposalFile(id: string, token: string): Promise<{ buffer: Buffer; fileName: string }> {
     await this.authorizeDownload(id, token);
 
+    return { buffer: readFileSync(this.localFile(id)), fileName: `${id}.pdf` };
+  }
+
+  /** Caminho do PDF local. Hospedagens sem disco permanente apagam o arquivo. */
+  private localFile(id: string): string {
     const filePath = join(privateDir(), "proposals", `${id}.pdf`);
     if (!existsSync(filePath)) {
-      throw new NotFoundException("Proposal PDF file not found");
+      throw new NotFoundException("O PDF desta proposta não está mais disponível. Peça uma nova proposta.");
     }
-
-    const buffer = readFileSync(filePath);
-    return { buffer, fileName: `${id}.pdf` };
+    return filePath;
   }
 }

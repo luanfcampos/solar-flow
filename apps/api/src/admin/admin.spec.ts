@@ -8,7 +8,7 @@ import { ValidationPipe } from "@nestjs/common";
 
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { join } from "path";
 import request from "supertest";
 import { AppModule } from "../app.module";
@@ -124,6 +124,13 @@ describe("Admin (e2e)", () => {
     const url = `/v1/proposals/${id}/file?token=${token}`;
     await request(app.getHttpServer()).get(url).expect(200);
     await request(app.getHttpServer()).get(url).expect(200);
+
+    // Hosts without a permanent disk lose the file: say so before the browser leaves the page
+    rmSync(join(privateDir(), "proposals", `${id}.pdf`));
+    for (const lost of [url, url.replace("/file", "/download")]) {
+      const { body } = await request(app.getHttpServer()).get(lost).expect(404);
+      expect(body.message).toMatch(/não está mais disponível/);
+    }
     await prisma.lead.delete({ where: { id: lead.id } });
   });
 

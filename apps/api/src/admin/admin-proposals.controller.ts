@@ -45,7 +45,7 @@ export class AdminProposalsController {
   ): Promise<void> {
     const proposal = await this.find(id);
     const path = join(privateDir(), "proposals", `${proposal.id}.pdf`);
-    if (!existsSync(path)) throw new NotFoundException("Arquivo da proposta não encontrado");
+    if (!existsSync(path)) throw new NotFoundException("O PDF desta proposta não está mais disponível. Peça uma nova proposta.");
     await this.logAccess(user, proposal.id);
     res.set("Content-Type", "application/pdf");
     res.set("Content-Disposition", `attachment; filename="${proposal.id}.pdf"`);
