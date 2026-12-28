@@ -53,7 +53,7 @@ navegador ──> apps/web (Next.js) ──> apps/api (NestJS) ──> PostgreSQ
 
 ## Como utilizar
 
-Execute apenas em ambiente local, com dados fictícios, sem expor os serviços à internet.
+As instruções abaixo são para uso local, com dados fictícios.
 
 ### Requisitos
 
@@ -117,6 +117,18 @@ pnpm dev
 A proposta é enviada por e-mail com um link válido por sete dias. `WEB_URL` define o endereço usado nesse link.
 
 Sem AWS configurada, os PDFs ficam em um diretório `private/` e os e-mails vão para uma caixa de saída local, sem envio real. O `seed` cria os usuários de demonstração `vendedor@solarflow.demo` e `admin@solarflow.demo`, com as senhas informadas em `SEED_VENDOR_PASSWORD` e `SEED_ADMIN_PASSWORD` (mínimo de 12 caracteres). Sem essas variáveis, os usuários não são criados.
+
+## Hospedar uma demonstração
+
+Para uso com dados fictícios, em planos gratuitos. Nenhuma dessas contas faz parte do projeto.
+
+| Parte | Onde | Configuração |
+|-------|------|--------------|
+| Site | Vercel | Diretório raiz `apps/web`; variáveis `API_PROXY_URL` (endereço da API) e `NEXT_PUBLIC_DEMO=1` |
+| API, worker e Redis | Render | Descritos em `render.yaml`; API e worker rodam juntos |
+| Banco | Neon | Endereço em `DATABASE_URL`; `seed` e importações executados da sua máquina |
+
+O navegador fala só com o site, que repassa `/v1` à API. Nesses planos, a API é desligada sem uso e demora a voltar, os PDFs são apagados quando ela reinicia e os e-mails não são enviados: quem pede a proposta acompanha e baixa o PDF na própria tela.
 
 ## Fontes de dados
 

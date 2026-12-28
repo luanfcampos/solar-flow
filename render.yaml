@@ -1,0 +1,47 @@
+# Demonstração em planos gratuitos: API e worker no mesmo serviço e fila em
+# memória. O site fica em outra hospedagem e o banco, em outro provedor.
+services:
+  - type: web
+    name: solar-flow-api
+    runtime: node
+    plan: free
+    autoDeployTrigger: checksPass
+    buildCommand: >-
+      pnpm install --frozen-lockfile --prod=false
+      && pnpm --filter '!@solar-flow/web' build
+      && pnpm --filter @solar-flow/database db:migrate:deploy
+    startCommand: node scripts/start-api-and-worker.mjs
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TARIFF_SYNC
+        value: "off"
+      - key: PROPOSAL_LINK_ON_SCREEN
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      # Endereço do site, com https:// e sem barra no fim, nas duas variáveis
+      - key: WEB_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_SECRET
+        generateValue: true
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: solar-flow-queue
+          property: connectionString
+
+  - type: keyvalue
+    name: solar-flow-queue
+    plan: free
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
