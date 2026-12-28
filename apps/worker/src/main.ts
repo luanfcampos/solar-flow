@@ -30,10 +30,12 @@ async function main(): Promise<void> {
   await connection.ping();
 
   const worker = runProcessor(connection, prisma);
-  const tariffs = runTariffSync(connection, prisma);
-  await scheduleTariffSync(tariffs.queue);
-  for (const queueWorker of [worker, tariffs.worker]) {
-    queueWorker.on("failed", (_job, err) => Sentry.captureException(err));
+  // Hospedagens com pouca memória desligam a coleta e importam as tarifas à parte.
+  const tariffs =
+    process.env["TARIFF_SYNC"] === "off" ? undefined : runTariffSync(connection, prisma);
+  if (tariffs) await scheduleTariffSync(tariffs.queue);
+  for (const queueWorker of [worker, tariffs?.worker]) {
+    queueWorker?.on("failed", (_job, err) => Sentry.captureException(err));
   }
   console.log("SolarFlow worker iniciado, processando a fila de propostas", {
     queue: "proposals",
@@ -41,8 +43,8 @@ async function main(): Promise<void> {
 
   const shutdown = async (): Promise<void> => {
     await worker.close();
-    await tariffs.worker.close();
-    await tariffs.queue.close();
+    await tariffs?.worker.close();
+    await tariffs?.queue.close();
     await connection.quit();
     await prisma.$disconnect();
     process.exit(0);
